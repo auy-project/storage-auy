@@ -1,0 +1,43 @@
+# cargo-deny — política de supply chain do workspace AUY.
+#
+# Cópia canônica. A única parte por crate é `[bans] deny`: entra o que aquele módulo
+# não pode ter (ex.: cliente HTTP inteiro dentro do adaptador axum). O resto é literal.
+#
+# Dependência nova entra com justificativa no diff: o que resolve, por que o std ou um
+# crate existente não resolve, licença, manutenção e custo de compilação.
+
+[advisories]
+version = 2
+yanked = "deny"
+# Ignorar aviso exige ADR com motivo, versão e data de expiração.
+ignore = []
+
+[licenses]
+version = 2
+allow = [
+  "MIT",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "ISC",
+  "Unicode-3.0",
+  "Unicode-DFS-2016",
+  "Zlib",
+  "BSL-1.0",
+  "CC0-1.0",
+]
+confidence-threshold = 0.8
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+# Deps internas de workspace (path, sem versão de registry) não são wildcards de supply chain.
+allow-wildcard-paths = true
+# Lista por crate; vazia no template.
+deny = []
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

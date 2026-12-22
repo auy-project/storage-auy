@@ -1,0 +1,5 @@
+error[E0063]: missing field `precondition` in initializer of `PutOptions`
+ --> tests/ui/fail/put_options_missing_precondition.rs:6:20
+  |
+6 |     let _options = PutOptions {
+  |                    ^^^^^^^^^^ missing `precondition`

@@ -1,0 +1,15 @@
+error[E0061]: this function takes 2 arguments but 1 argument was supplied
+ --> tests/ui/fail/storage_new_requires_limits.rs:7:13
+  |
+7 |     let _ = Storage::new(backend);
+  |             ^^^^^^^^^^^^--------- argument #2 of type `StorageLimits` is missing
+  |
+note: associated function defined here
+ --> src/storage.rs
+  |
+  |     pub fn new(backend: Arc<dyn StorageBackend>, limits: StorageLimits) -> Self {
+  |            ^^^
+help: provide the argument
+  |
+7 |     let _ = Storage::new(backend, /* StorageLimits */);
+  |                                 +++++++++++++++++++++

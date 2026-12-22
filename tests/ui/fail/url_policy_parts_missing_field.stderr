@@ -1,0 +1,5 @@
+error[E0063]: missing field `max_ttl` in initializer of `UrlPolicyParts`
+  --> tests/ui/fail/url_policy_parts_missing_field.rs:12:18
+   |
+12 |     let _parts = UrlPolicyParts {
+   |                  ^^^^^^^^^^^^^^ missing `max_ttl`

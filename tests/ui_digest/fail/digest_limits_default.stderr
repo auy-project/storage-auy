@@ -1,0 +1,11 @@
+error[E0599]: no associated function or constant named `default` found for struct `DigestLimits` in the current scope
+ --> tests/ui_digest/fail/digest_limits_default.rs:4:33
+  |
+4 |     let _limits = DigestLimits::default();
+  |                                 ^^^^^^^ associated function or constant not found in `DigestLimits`
+  |
+note: if you're trying to build a new `DigestLimits`, consider using `DigestLimits::new` which returns `Result<DigestLimits, DigestError>`
+ --> src/digest_config.rs
+  |
+  |     pub fn new(input: DigestLimitsInput) -> Result<Self, DigestError> {
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

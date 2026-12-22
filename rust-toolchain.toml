@@ -1,0 +1,10 @@
+# Pin da ferramenta de desenvolvimento e de gate.
+#
+# Este NÃO é o contrato de MSRV: MSRV é `rust-version` no Cargo.toml do crate.
+# O pin pode ser mais novo que a MSRV; nunca o contrário.
+# Crate que depende de snapshot textual de diagnóstico (trybuild) pode fixar
+# a versão exata, inclusive patch, porque o texto do erro é parte do golden.
+[toolchain]
+channel = "1.100.1"
+components = ["clippy", "rustfmt"]
+profile = "minimal"

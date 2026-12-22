@@ -1,0 +1,15 @@
+error[E0560]: struct `PutOptions` has no field named `if_match`
+  --> tests/ui/fail/put_options_old_conditional_flags.rs:13:9
+   |
+13 |         if_match: None,
+   |         ^^^^^^^^ `PutOptions` does not have this field
+   |
+   = note: all struct fields are already assigned
+
+error[E0560]: struct `PutOptions` has no field named `if_none_match`
+  --> tests/ui/fail/put_options_old_conditional_flags.rs:14:9
+   |
+14 |         if_none_match: false,
+   |         ^^^^^^^^^^^^^ `PutOptions` does not have this field
+   |
+   = note: all struct fields are already assigned

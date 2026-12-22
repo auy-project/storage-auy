@@ -1,0 +1,7 @@
+error[E0277]: the trait bound `ObjectPath: From<String>` is not satisfied
+ --> tests/ui/fail/object_path_no_string_constructor.rs:6:50
+  |
+6 |     let _value: ObjectPath = String::from("a/b").into();
+  |                                                  ^^^^ the trait `From<String>` is not implemented for `ObjectPath`
+  |
+  = note: required for `String` to implement `Into<ObjectPath>`

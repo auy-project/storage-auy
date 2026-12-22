@@ -1,12 +1,13 @@
 # storage-auy — mapa da documentação
 
-> **Estado:** índice; não é contrato. A autoridade do módulo é `MODULE.md` (a criar na etapa 0 do
-> plano de implementação); em conflito, `MODULE.md` vence este índice e os documentos derivados.
+> **Estado:** índice; não é contrato. A autoridade do módulo é `MODULE.md`; em conflito,
+> `MODULE.md` vence este índice e os documentos derivados. Marco atual: etapas 0–5
+> implementadas; C3/L2/E1, extensões opcionais em features desligadas por padrão.
 
 ## Ordem de leitura
 
-1. `../MODULE.md` — manifesto único (id, token, owner, público, comandos, seams, invariantes).
-   Ainda não existe: nasce no primeiro diff de implementação (etapa 0) e só então vira link.
+1. [`../MODULE.md`](../MODULE.md) — manifesto único (id, token, owner, público, comandos, seams,
+   invariantes), com `adoption: critical`.
 2. [`design/00-superficie.md`](design/00-superficie.md) — superfície, tipos, estados, erros e
    decisões de quarentena/URL.
 3. [`design/01-web.md`](design/01-web.md) — contrato HTTP, streaming, range/condicional, cache,
@@ -50,5 +51,16 @@
 `docs/ops/`, `docs/evidence/`, `docs/ref/` (API/matriz derivados e leitura de terceiros não
 normativa) > este índice.
 Mudança de contrato público, nova porta, novo gate ou mudança de MSRV entra com ADR no mesmo
-diff; plano de implementação não substitui contrato nem autoriza publicação. `MODULE.md` nasce
-na etapa 0; até então este mapa e os documentos de `design/` são apenas plano.
+diff; plano de implementação não substitui contrato nem autoriza publicação. `MODULE.md` existe desde a
+etapa 0; `design/` permanece plano histórico e as decisões vigentes estão em `adr/`.
+
+## Estado e evidência
+
+- [`adr/README.md`](adr/README.md) — ADRs 0000–0015 (núcleo, at-rest/exportação e receitas de digestão).
+- [`ops/runbook.md`](ops/runbook.md) e [`ops/telemetria.md`](ops/telemetria.md) — operação/telemetria.
+- [`evidence/README.md`](evidence/README.md) — gates medidos e `not_run` explícitos.
+- [`usage/README.md`](usage/README.md) — uso das features atuais, incluindo a etapa 5.
+- [`ref/api.txt`](ref/api.txt) — resumo manual da superfície pública por feature (`api.public` automatizado é `not_run`; `cargo-public-api` ausente).
+- [`ref/boundary-contracts.jsonl`](ref/boundary-contracts.jsonl) — derivado de `MODULE.md`
+  (`python3 tools/gen_boundaries.py --check`).
+- [`ref/divergencias.md`](ref/divergencias.md) e [`ref/matriz-aceitacao.md`](ref/matriz-aceitacao.md).

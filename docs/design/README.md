@@ -1,6 +1,6 @@
 # storage-auy — plano de implementação
 
-**Status: rascunho.** Plano executável; não é contrato nem substitui `MODULE.md`. Em conflito,
+**Status: etapas 0–5 implementadas; 6–7 pendentes.** Plano executável; não é contrato nem substitui `MODULE.md`. Em conflito,
 vence a precedência definida em [`../README.md`](../README.md). Cada etapa termina com gate
 medido; etapa sem gate medido não está pronta. O plano vive em `docs/design/` (não há pasta
 legada `docs/implementation/`): os documentos de etapa são `07`–`14` e preservam as decisões

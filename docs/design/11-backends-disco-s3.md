@@ -70,10 +70,11 @@ media_type? | metadata? | payload...
 - `conditional_write`: proteger `put`/`promote` com lock por path lógico em `lock_dir` (advisory
   flock/lockfile via biblioteca da ADR; lock não cruza `.await`, é tomado dentro da seção
   bloqueante). Sob lock: revalidar existência/ETag nas duas áreas antes do rename/promote;
-  `if_none_match` falha se qualquer área existir; `if_match` só quarentena, ready-only →
-  `StateConflict`; `promote` confere `observed` na quarentena, renomeia para ready e remove a
-  origem, ou devolve idempotente se quarentena ausente e ready ETag igual; erro/ETag divergente
-  sem efeito. Lock não é held durante o stream; apenas no commit/promote. Teste concorrente
+  `AbsencePrecondition::BothAreas` falha se qualquer área existir; `QuarantineOnly` falha apenas
+  com quarentena existente (preparo de troca em ready sem colidir com o ready atual);
+  `if_match` só quarentena, ready-only → `StateConflict`; `promote` confere `observed` na
+  quarentena, renomeia para ready e remove a origem, ou devolve idempotente se quarentena ausente
+  e ready ETag igual; erro/ETag divergente sem efeito. Lock não é held durante o stream; apenas no commit/promote. Teste concorrente
   multi-tarefa e (se barato) multi-processo no mesmo diretório.
 - Orfandade/limpeza: temp/arquivo sem commit pode virar resíduo de crash; não apagar
   automaticamente upload ativo de outro processo. Expor comando/ferramenta de diagnóstico no root

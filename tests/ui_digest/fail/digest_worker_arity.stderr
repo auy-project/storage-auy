@@ -1,0 +1,15 @@
+error[E0061]: this function takes 2 arguments but 1 argument was supplied
+  --> tests/ui_digest/fail/digest_worker_arity.rs:20:19
+   |
+20 |     let _worker = DigestWorker::new(storage);
+   |                   ^^^^^^^^^^^^^^^^^--------- argument #2 of type `DigestConfig` is missing
+   |
+note: associated function defined here
+  --> src/digest_worker.rs
+   |
+   |     pub fn new(storage: Storage, config: DigestConfig) -> Result<Self, DigestError> {
+   |            ^^^
+help: provide the argument
+   |
+20 |     let _worker = DigestWorker::new(storage, /* DigestConfig */);
+   |                                            ++++++++++++++++++++

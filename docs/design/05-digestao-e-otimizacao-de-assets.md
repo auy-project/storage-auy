@@ -1,6 +1,6 @@
 # storage-auy — digestão e otimização de assets (extensões opcionais)
 
-**Status: rascunho.** adendo de desenho; não é contrato nem autorização de implementação. Depende de
+**Status: implementado (etapa 5).** adendo de desenho histórico; decisões vigentes em `docs/adr/0004`–`0015` e evidências em `docs/evidence/`. Não é contrato. Depende de
 [`00-superficie.md`](00-superficie.md), [`01-web.md`](01-web.md),
 [`03-agentes-e-protocolos.md`](03-agentes-e-protocolos.md) e
 [`04-padroes-e-commons.md`](04-padroes-e-commons.md). Contrato público e `MODULE.md` continuam

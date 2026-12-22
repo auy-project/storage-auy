@@ -1,0 +1,16 @@
+error[E0599]: no associated function or constant named `default` found for struct `ImageRecipe` in the current scope
+ --> tests/ui_digest/fail/image_recipe_default.rs:4:32
+  |
+4 |     let _recipe = ImageRecipe::default();
+  |                                ^^^^^^^ associated function or constant not found in `ImageRecipe`
+  |
+note: if you're trying to build a new `ImageRecipe` consider using one of the following associated functions:
+      ImageRecipe::mobile_to_2k
+      ImageRecipe::try_new
+ --> src/digest_image.rs
+  |
+  |     pub fn mobile_to_2k() -> Self {
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+  |     pub fn try_new(input: ImageRecipeInput) -> Result<Self, DigestError> {
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

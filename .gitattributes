@@ -1,0 +1,42 @@
+# .gitattributes — regras para o que o repositório de fato contém.
+#
+# newline Unix é contrato: rustfmt usa `newline_style = "Unix"`, e scripts/Makefile
+# quebram com CRLF. Texto vira LF no índice e no checkout; binário fica intacto.
+#
+# Migrado de knudge@d837b82 .gitattributes, sem o bloco de dados do .knudge/.
+
+* text=auto eol=lf
+
+# Scripts e build: LF explícito.
+*.sh     text eol=lf
+Makefile text eol=lf
+
+# Contrato de bytes e dados determinísticos: LF fixo.
+*.rs     text eol=lf
+*.md     text eol=lf
+*.toml   text eol=lf
+*.json   text eol=lf
+*.jsonl  text eol=lf
+*.yml    text eol=lf
+*.yaml   text eol=lf
+*.tsv    text eol=lf
+*.py     text eol=lf
+*.txt    text eol=lf
+Cargo.lock text eol=lf
+
+# Binários: nunca normalizar.
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary
+*.pdf  binary
+*.bin  binary
+
+# Linguist: o projeto é Rust; doc, golden e benchmark não disputam percentual.
+*.md          linguist-documentation
+docs/**       linguist-documentation
+llms.txt      linguist-documentation
+Cargo.lock    linguist-generated
+golden/**     linguist-generated
+docs/ref/**   linguist-generated

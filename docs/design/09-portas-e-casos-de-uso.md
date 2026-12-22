@@ -40,12 +40,18 @@ impl BackendKey {
     // Construção pública só a partir de area + ObjectPath já validado.
 }
 
+pub enum AbsencePrecondition {
+    None,
+    BothAreas,
+    QuarantineOnly,
+}
+
 pub struct BackendPut {
     pub media_type: Option<MediaType>,
     pub metadata: Metadata,
-    // Traduzidos de `WritePrecondition`; no máximo um dos dois é ativo.
+    // Traduzidos de `WritePrecondition`; `if_match` e `absence` são exclusivos.
     pub if_match: Option<Etag>,
-    pub if_none_match: bool,
+    pub absence: AbsencePrecondition,
     pub expected_size: Option<u64>,
     pub expected_digest: Option<Sha256>,
 }
@@ -144,9 +150,11 @@ impl Storage {
 1. Calcula `effective_max = min(opts.max_size.unwrap_or(limits.max_object_size),
    limits.max_object_size)`; `max_object_size` é finito e não-zero. Opções/limites já validados
    na etapa 1; `Storage` reconfere metadata/limites antes do I/O.
-2. Traduz `opts.precondition`: `Unconditional -> (None, false)`, `CreateOnly -> (None, true)`,
-   `Match(etag) -> (Some(etag), false)` (no máximo um ativo no `BackendPut`). Fora de
-   `Unconditional`, exige `Capabilities.conditional_write`; senão `UnsupportedCapability`.
+2. Traduz `opts.precondition`: `Unconditional -> (None, AbsencePrecondition::None)`,
+   `CreateOnly -> (None, AbsencePrecondition::BothAreas)`,
+   `Match(etag) -> (Some(etag), AbsencePrecondition::None)` (no máximo um ativo no `BackendPut`;
+   `QuarantineOnly` é reservado ao preparo de troca em ready). Fora de `Unconditional`, exige
+   `Capabilities.conditional_write`; senão `UnsupportedCapability`.
    `Match` com path só em `Ready` devolve `StateConflict` (substituição publicada exige
    versionamento/ADR); backend que garante o contrato lógico aplica a precondição atomicamente.
 3. Envolve o `Body` em wrapper de contagem/hash: conta bytes com `u64::checked_add`; ao exceder

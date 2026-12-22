@@ -1,0 +1,155 @@
+error[E0277]: the trait bound `StorageLimits: Default` is not satisfied
+  --> tests/ui/fail/defaults_are_not_impl.rs:11:12
+   |
+11 |     need::<StorageLimits>();
+   |            ^^^^^^^^^^^^^ the trait `Default` is not implemented for `StorageLimits`
+   |
+note: required by a bound in `need`
+  --> tests/ui/fail/defaults_are_not_impl.rs:8:12
+   |
+ 8 | fn need<T: Default>() {}
+   |            ^^^^^^^ required by this bound in `need`
+
+error[E0277]: the trait bound `PutOptions: Default` is not satisfied
+  --> tests/ui/fail/defaults_are_not_impl.rs:12:12
+   |
+12 |     need::<PutOptions>();
+   |            ^^^^^^^^^^ the trait `Default` is not implemented for `PutOptions`
+   |
+note: required by a bound in `need`
+  --> tests/ui/fail/defaults_are_not_impl.rs:8:12
+   |
+ 8 | fn need<T: Default>() {}
+   |            ^^^^^^^ required by this bound in `need`
+
+error[E0277]: the trait bound `ListOptions: Default` is not satisfied
+  --> tests/ui/fail/defaults_are_not_impl.rs:13:12
+   |
+13 |     need::<ListOptions>();
+   |            ^^^^^^^^^^^ the trait `Default` is not implemented for `ListOptions`
+   |
+note: required by a bound in `need`
+  --> tests/ui/fail/defaults_are_not_impl.rs:8:12
+   |
+ 8 | fn need<T: Default>() {}
+   |            ^^^^^^^ required by this bound in `need`
+
+error[E0277]: the trait bound `GetOptions: Default` is not satisfied
+  --> tests/ui/fail/defaults_are_not_impl.rs:14:12
+   |
+14 |     need::<GetOptions>();
+   |            ^^^^^^^^^^ the trait `Default` is not implemented for `GetOptions`
+   |
+note: required by a bound in `need`
+  --> tests/ui/fail/defaults_are_not_impl.rs:8:12
+   |
+ 8 | fn need<T: Default>() {}
+   |            ^^^^^^^ required by this bound in `need`
+
+error[E0277]: the trait bound `ListLimit: Default` is not satisfied
+  --> tests/ui/fail/defaults_are_not_impl.rs:15:12
+   |
+15 |     need::<ListLimit>();
+   |            ^^^^^^^^^ the trait `Default` is not implemented for `ListLimit`
+   |
+note: required by a bound in `need`
+  --> tests/ui/fail/defaults_are_not_impl.rs:8:12
+   |
+ 8 | fn need<T: Default>() {}
+   |            ^^^^^^^ required by this bound in `need`
+
+error[E0277]: the trait bound `Ttl: Default` is not satisfied
+  --> tests/ui/fail/defaults_are_not_impl.rs:16:12
+   |
+16 |     need::<Ttl>();
+   |            ^^^ the trait `Default` is not implemented for `Ttl`
+   |
+note: required by a bound in `need`
+  --> tests/ui/fail/defaults_are_not_impl.rs:8:12
+   |
+ 8 | fn need<T: Default>() {}
+   |            ^^^^^^^ required by this bound in `need`
+
+error[E0277]: the trait bound `PublicBaseUrl: Default` is not satisfied
+  --> tests/ui/fail/defaults_are_not_impl.rs:17:12
+   |
+17 |     need::<PublicBaseUrl>();
+   |            ^^^^^^^^^^^^^ the trait `Default` is not implemented for `PublicBaseUrl`
+   |
+note: required by a bound in `need`
+  --> tests/ui/fail/defaults_are_not_impl.rs:8:12
+   |
+ 8 | fn need<T: Default>() {}
+   |            ^^^^^^^ required by this bound in `need`
+
+error[E0277]: the trait bound `UrlPolicy: Default` is not satisfied
+  --> tests/ui/fail/defaults_are_not_impl.rs:18:12
+   |
+18 |     need::<UrlPolicy>();
+   |            ^^^^^^^^^ the trait `Default` is not implemented for `UrlPolicy`
+   |
+note: required by a bound in `need`
+  --> tests/ui/fail/defaults_are_not_impl.rs:8:12
+   |
+ 8 | fn need<T: Default>() {}
+   |            ^^^^^^^ required by this bound in `need`
+
+error[E0277]: the trait bound `UrlPolicyParts: Default` is not satisfied
+  --> tests/ui/fail/defaults_are_not_impl.rs:19:12
+   |
+19 |     need::<UrlPolicyParts>();
+   |            ^^^^^^^^^^^^^^ the trait `Default` is not implemented for `UrlPolicyParts`
+   |
+note: required by a bound in `need`
+  --> tests/ui/fail/defaults_are_not_impl.rs:8:12
+   |
+ 8 | fn need<T: Default>() {}
+   |            ^^^^^^^ required by this bound in `need`
+
+error[E0277]: the trait bound `WritePrecondition: Default` is not satisfied
+  --> tests/ui/fail/defaults_are_not_impl.rs:20:12
+   |
+20 |     need::<WritePrecondition>();
+   |            ^^^^^^^^^^^^^^^^^ the trait `Default` is not implemented for `WritePrecondition`
+   |
+note: required by a bound in `need`
+  --> tests/ui/fail/defaults_are_not_impl.rs:8:12
+   |
+ 8 | fn need<T: Default>() {}
+   |            ^^^^^^^ required by this bound in `need`
+
+error[E0277]: the trait bound `Capabilities: Default` is not satisfied
+  --> tests/ui/fail/defaults_are_not_impl.rs:21:12
+   |
+21 |     need::<Capabilities>();
+   |            ^^^^^^^^^^^^ the trait `Default` is not implemented for `Capabilities`
+   |
+note: required by a bound in `need`
+  --> tests/ui/fail/defaults_are_not_impl.rs:8:12
+   |
+ 8 | fn need<T: Default>() {}
+   |            ^^^^^^^ required by this bound in `need`
+
+error[E0277]: the trait bound `storage_auy::Metadata: Default` is not satisfied
+  --> tests/ui/fail/defaults_are_not_impl.rs:22:12
+   |
+22 |     need::<Metadata>();
+   |            ^^^^^^^^ the trait `Default` is not implemented for `storage_auy::Metadata`
+   |
+note: required by a bound in `need`
+  --> tests/ui/fail/defaults_are_not_impl.rs:8:12
+   |
+ 8 | fn need<T: Default>() {}
+   |            ^^^^^^^ required by this bound in `need`
+
+error[E0277]: the trait bound `ObjectPath: Default` is not satisfied
+  --> tests/ui/fail/defaults_are_not_impl.rs:23:12
+   |
+23 |     need::<ObjectPath>();
+   |            ^^^^^^^^^^ the trait `Default` is not implemented for `ObjectPath`
+   |
+note: required by a bound in `need`
+  --> tests/ui/fail/defaults_are_not_impl.rs:8:12
+   |
+ 8 | fn need<T: Default>() {}
+   |            ^^^^^^^ required by this bound in `need`

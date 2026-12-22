@@ -1,0 +1,21 @@
+# storage-auy
+
+> Armazenamento Rust com quarentena obrigatória, promoção observada por ETag, URLs assinadas AEAD
+> opacas e backends injetados (memória, disco confinado, S3/RustFS opcional). Contrato:
+> [`MODULE.md`](MODULE.md); em conflito, `MODULE.md` e rustdoc vencem.
+
+Versão `0.1.0` (etapas 0–4 implementadas; etapa 5 de digestão/at-rest apenas planejada).
+Rust 1.100 (edition 2024). Features off por padrão: `memory`, `links`, `disk`, `s3`.
+
+- [Contexto completo para agentes](llms-full.txt)
+- [Uso](USAGE.md)
+- [Contrato do módulo](MODULE.md)
+- [Histórico](CHANGELOG.md)
+- [Índice de docs](docs/README.md)
+- [ADRs](docs/adr/README.md)
+- [Skill](SKILL.md)
+- [Runbook](docs/ops/runbook.md)
+- [Evidência S3/RustFS](docs/evidence/s3-rustfs.md)
+
+Nunca há `Default`/`from_env` em tipos de segurança; todo upload nasce quarentena; `promote` exige
+ETag observado; S3 v1 não promete condicional/digest forte e exige `expected_size`.

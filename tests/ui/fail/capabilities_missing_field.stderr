@@ -1,0 +1,5 @@
+error[E0063]: missing field `conditional_write` in initializer of `Capabilities`
+ --> tests/ui/fail/capabilities_missing_field.rs:6:17
+  |
+6 |     let _caps = Capabilities {
+  |                 ^^^^^^^^^^^^ missing `conditional_write`

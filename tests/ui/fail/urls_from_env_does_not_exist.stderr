@@ -1,0 +1,18 @@
+error[E0599]: no associated function or constant named `from_env` found for struct `StorageUrls` in the current scope
+ --> tests/ui/fail/urls_from_env_does_not_exist.rs:6:26
+  |
+6 |     let _ = StorageUrls::from_env();
+  |                          ^^^^^^^^ associated function or constant not found in `StorageUrls`
+  |
+note: if you're trying to build a new `StorageUrls`, consider using `StorageUrls::new` which returns `StorageUrls`
+ --> src/urls.rs
+  |
+  | /     pub fn new(
+  | |         storage: Storage,
+  | |         clock: Arc<dyn WallClock>,
+  | |         codec: Arc<dyn TokenCodec>,
+  | |         policy: UrlPolicy,
+  | |     ) -> Self {
+  | |_____________^
+help: there is an associated function `from` with a similar name
+ --> $RUST/core/src/convert/mod.rs

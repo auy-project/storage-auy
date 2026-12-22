@@ -1,0 +1,47 @@
+storage-auy — superfície pública por feature (resumo manual; api.public automatizado = not_run)
+Atualizado após etapa 5. Fonte de verdade: src/lib.rs + src/digest.rs + MODULE.md.
+
+Sempre (no-default-features):
+- contrato/limites/erros: ObjectPath, ObjectState, Etag, Sha256, MediaType, Metadata, UnixTime,
+  ObjectInfo, ByteRange, Capabilities, Error, ErrorCode, StorageLimits/Input, StorageUrls? (links)
+- Storage, porta StorageBackend, verbos de quarentena/promoção/list/delete, tipos de opções.
+
+memory: MemoryBackend.
+links: AeadTokenCodec, Keyring, SigningKey, StorageUrls, UrlPolicy/UrlPolicyParts, Ttl,
+  PublicBaseUrl, UploadUrl, DownloadUrl, UploadOptions, UploadPrecondition, DownloadOptions,
+  WallClock, TokenCodec.
+disk: DiskBackend, DiskConfig.
+s3: S3Backend, S3Config, S3Credentials, S3TlsMode.
+
+digest (base):
+- config: DigestConfig, DigestLimits/DigestLimitsInput, SandboxConfig/SandboxConfigInput,
+  ToolConfig/ToolConfigInput, NetworkPolicy, MAX_DIGEST_DEPTH, MAX_DIGEST_TIMEOUT_SECS.
+- erro: DigestError.
+- plano/outcome: DIGEST_SCHEMA_VERSION, SourceRef, PlanVariant, DigestPlan, CopyRecipe,
+  DigestRecipe, DigestJob, DigestWorker, PresentationMetadata, CopySet, ValidationStatus,
+  ValidationReport, DigestWarning, DigestOutput, DigestOutcome, RecipeExecution, BuiltOutput.
+- fontes: Sha256, Etag, ObjectPath, Storage (base), commons_auy trace ops.
+
+digest-image: ImageRecipe, ImageRecipeInput; presentation ImageSet, ImageVariant, ImageFormat,
+  QualityMetric, QualityReport.
+digest-audio: AudioRecipe, AudioMetadataPolicy; presentation AudioSet, AudioVariant,
+  AudioContainer, MediaTrack, TrackKind, CaptionFormat.
+digest-ai-transcribe: TranscriptionConfig, TranscriptionPolicy, TranscriptionProvider (via
+  digest_audio reexports; ver docs/evidence/audio.md).
+digest-pdf: PdfProfile, PdfRecipe, EncryptedInputPolicy.
+digest-sheets: CsvPolicy, SpreadsheetRecipe; presentation TableSet, TableSheet, TableVariant,
+  TableFormat.
+digest-video: VideoProfile, VideoRecipe, SubtitlePolicy; presentation VideoSet, VideoVariant,
+  VideoContainer.
+digest-docs: DocumentInputFormat, DocumentOutput, DocumentRecipe; presentation DocumentSet,
+  DocumentFormat.
+digest-zip: ArchivePolicy, ArchiveRecipe, NestedArchivePolicy, EncryptedEntriesPolicy;
+  presentation ArchiveSet, ArchiveEntry, ArchiveEntryStatus.
+digest-code: CodeRecipe; presentation CodeSet.
+digest-password-export: ExportPassword, PasswordExportFormat, PasswordExportRecipe;
+  presentation PasswordExportSet.
+encrypt-at-rest: EncryptedBackend, EncryptedConfig, EncryptedConfigInput, EncryptedKeyring
+  (implementa StorageBackend; reencrypt via EncryptedBackend::reencrypt_object).
+
+Invariantes: docs/ref/boundary-contracts.jsonl (gerado de MODULE.md).
+UI compile-pass/fail: tests/ui (núcleo) e tests/ui_digest (digestão).

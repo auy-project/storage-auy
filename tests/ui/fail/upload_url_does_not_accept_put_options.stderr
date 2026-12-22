@@ -1,0 +1,13 @@
+error[E0308]: mismatched types
+ --> tests/ui/fail/upload_url_does_not_accept_put_options.rs:6:35
+  |
+6 |     let _ = urls.upload_url(path, opts);
+  |                  ----------       ^^^^ expected `UploadOptions`, found `PutOptions`
+  |                  |
+  |                  arguments to this method are incorrect
+  |
+note: method defined here
+ --> src/urls.rs
+  |
+  |     pub fn upload_url(&self, path: ObjectPath, opts: UploadOptions) -> Result<UploadUrl, Error> {
+  |            ^^^^^^^^^^

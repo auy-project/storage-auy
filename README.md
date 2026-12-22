@@ -1,20 +1,54 @@
 # storage-auy
 
-Módulo de armazenamento de arquivos do ecossistema AUY: superfície orientada a URL assinada,
-compatível com disco local e S3/RustFS, com quarentena obrigatória, promoção observada por ETag
-e URL ofuscada. Construído sob o manifesto MAIA e os padrões de `project-guidelines/`.
+Armazenamento de arquivos do ecossistema AUY: quarentena obrigatória, promoção observada por
+ETag, URLs assinadas opacas e backends injetados (memória, disco confinado e S3/RustFS opcional).
+Extensões opcionais de digestão/otimização de assets, criptografia em repouso e exportação com
+senha ficam atrás de features desligadas por padrão.
 
-**Estado:** desenho (rascunho). `MODULE.md` e o código nascem na etapa 0 do plano de
-implementação; este README não substitui o contrato.
+**Estado:** etapas 0–5 implementadas e verificadas localmente. Contrato: [`MODULE.md`](MODULE.md).
+Uso detalhado: [`USAGE.md`](USAGE.md). Evidência e `not_run`: [`docs/evidence/`](docs/evidence/).
 
 ## Começar por
 
-- [`docs/README.md`](docs/README.md) — mapa da documentação, autoridade e ordem de leitura.
-- [`docs/design/00-superficie.md`](docs/design/00-superficie.md) — superfície, estados, erros,
-  URL assinada, quarentena e invariantes.
-- [`docs/design/README.md`](docs/design/README.md) — sequência executável, gates e DoD.
+- [`docs/README.md`](docs/README.md) — mapa de autoridade e leitura.
+- [`docs/design/00-superficie.md`](docs/design/00-superficie.md) — superfície, estados e erros.
+- [`docs/adr/README.md`](docs/adr/README.md) — decisões de toolchain, tokens, disco, S3, portas e
+  etapa 5 (digestão/at-rest/exportação).
+- [`docs/usage/README.md`](docs/usage/README.md) — índice de uso e limitações.
+
+## Exemplo mínimo
+
+```rust
+use std::sync::Arc;
+use storage_auy::{MemoryBackend, Storage, StorageBackend};
+
+// `limits` é construído com `StorageLimits::new(StorageLimitsInput { .. })?;`
+let backend: Arc<dyn StorageBackend> = Arc::new(MemoryBackend::new());
+let storage = Storage::new(backend, limits);
+let caps = storage.capabilities();
+```
+
+## Features
+
+Nenhuma feature é default; `cargo test --no-default-features` permanece suportado.
+
+| Grupo | Features |
+|---|---|
+| Núcleo/entrega | `memory`, `links` (AEAD/rotação de token), `disk` (disco confinado), `s3` (S3/RustFS) |
+| Digestão (base) | `digest` (worker, sandbox fail-closed, plano/outcome) |
+| Receitas | `digest-image`, `digest-audio`, `digest-ai-transcribe`, `digest-pdf`, `digest-sheets`, `digest-video`, `digest-docs`, `digest-zip`, `digest-code` |
+| Proteção/exportação | `encrypt-at-rest`, `digest-password-export` |
+
+Ferramentas externas (`ffmpeg`/`ffprobe`, Ghostscript, LibreOffice, validadores) são configuradas
+pelo root com hash/versão conferidos e rodam em sandbox fail-closed; nada roda no request. A
+biblioteca nunca embute HTML/JS de página no storage: `DigestOutcome.presentation` é dado puro.
 
 ## Verificação
 
-Sem crate implementado ainda; o comando único de verificação será declarado no `MODULE.md` na
-etapa 0 (`cargo run -p auy -- verify module=storage --strict` quando o CLI MAIA existir).
+```sh
+./tools/verify.sh
+```
+
+O relatório de gates, incluindo `not_run` (S3/RustFS sem serviço, validador PDF/UA real, provedor
+de transcrição real, revisão manual de navegador/AT, CLI MAIA), fica em
+[`docs/evidence/`](docs/evidence/). Não há publicação nesta etapa.

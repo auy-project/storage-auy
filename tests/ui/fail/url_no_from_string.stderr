@@ -1,0 +1,7 @@
+error[E0277]: the trait bound `UploadUrl: From<String>` is not satisfied
+ --> tests/ui/fail/url_no_from_string.rs:6:67
+  |
+6 |     let _url: UploadUrl = String::from("https://media.example/x").into();
+  |                                                                   ^^^^ the trait `From<String>` is not implemented for `UploadUrl`
+  |
+  = note: required for `String` to implement `Into<UploadUrl>`

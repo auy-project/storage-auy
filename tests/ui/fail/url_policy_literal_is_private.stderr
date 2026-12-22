@@ -1,0 +1,13 @@
+error[E0451]: fields `upload_ttl`, `download_ttl`, `max_ttl` and `public_base` of struct `UrlPolicy` are private
+  --> tests/ui/fail/url_policy_literal_is_private.rs:13:9
+   |
+12 |     let _policy = UrlPolicy {
+   |                   --------- in this type
+13 |         upload_ttl: ttl,
+   |         ^^^^^^^^^^ private field
+14 |         download_ttl: ttl,
+   |         ^^^^^^^^^^^^ private field
+15 |         max_ttl: ttl,
+   |         ^^^^^^^ private field
+16 |         public_base: base,
+   |         ^^^^^^^^^^^ private field

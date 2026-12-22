@@ -1,0 +1,18 @@
+error[E0061]: this function takes 1 argument but 2 arguments were supplied
+ --> tests/ui/fail/policy_requires_new.rs:9:19
+  |
+9 |     let _policy = UrlPolicy::new(ttl, ttl);
+  |                   ^^^^^^^^^^^^^^ ---  --- unexpected argument #2 of type `Ttl`
+  |                                  |
+  |                                  expected `UrlPolicyParts`, found `Ttl`
+  |
+note: associated function defined here
+ --> src/limits.rs
+  |
+  |     pub fn new(parts: UrlPolicyParts) -> Result<Self, Error> {
+  |            ^^^
+help: remove the extra argument
+  |
+9 -     let _policy = UrlPolicy::new(ttl, ttl);
+9 +     let _policy = UrlPolicy::new(/* UrlPolicyParts */);
+  |

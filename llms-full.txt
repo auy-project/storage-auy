@@ -1,0 +1,60 @@
+# storage-auy — contexto completo para agentes
+
+## Identidade e estado
+
+- Módulo MAIA `storage`, token `object`, owner `auy-storage`, `adoption: critical`.
+- Marco atual: etapas 0–5 implementadas (contrato/provas, portas/memória, URLs/AEAD, disco/S3,
+  `digest-*`, `encrypt-at-rest`, `digest-password-export`); etapas 6–7 pendentes em
+  `docs/design/13` e `docs/design/14`.
+- Gate: `./tools/verify.sh` (catálogo com `pass|fail|not_run`); `--strict` promove `not_run` a
+  falha. `python3 tools/gen_boundaries.py --check`; `bash tools/check_instrumentation.sh --self-test`.
+
+## Superfície pública
+
+- Contrato: `ObjectPath`, `ObjectState` (`Quarantined`/`Ready`), `ObjectInfo`, `Etag`, `Sha256`,
+  `MediaType`, `Metadata`, `UnixTime`, `ByteRange`, `Capabilities`, `WritePrecondition`,
+  `StorageLimits`/`StorageLimitsInput`, `ListLimit`, `Ttl`, `PublicBaseUrl`, `UrlPolicy` (privada
+  via `UrlPolicyParts`), `PutOptions`, `GetOptions`, `ListOptions`, `Error`.
+- Portas: `StorageBackend`, `WallClock`, `TokenCodec`; tipos `Body`, `BodyStream`, `ListStream`,
+  `BoxFuture`, `BackendArea`, `BackendKey`, `AbsencePrecondition`, `BackendPut`, `BackendInfo`,
+  `BackendList`.
+- Fachada: `Storage::new(backend, limits)`, `put/get/head/delete/list/quarantine/promote`,
+  `capabilities`.
+- URLs: `StorageUrls`, `UploadOptions`, `UploadPrecondition`, `UploadClaims`, `DownloadClaims`,
+  `UploadUrl`, `DownloadUrl`; `links`: `AeadTokenCodec`, `Keyring`, `SigningKey`.
+- Backends: `MemoryBackend` (`memory`), `DiskBackend`/`DiskConfig` (`disk`),
+  `S3Backend`/`S3Config`/`S3Credentials`/`S3TlsMode` (`s3`).
+
+## Invariantes (resumo; detalhe em MODULE.md)
+
+1. `ObjectPath` canônico é identidade única; sem traversal/controle; limites finitos.
+2. Todo `put` termina `Quarantined`; `promote` exige ETag observado; retry idêntico é idempotente.
+3. `head`/`list` priorizam quarentena sobre ready; um item por path, ordem lexical.
+4. `get`/`list`/`delete` respeitam estado e limites; excesso não deixa parcial (staging limpo).
+5. Capabilities explícitas; sem capability, operação recusa sem efeito.
+6. URLs AEAD opacas vinculam op/path/exp/limite; operação errada falha antes do I/O; `Debug` redigido.
+7. Disco: `openat`+`NOFOLLOW`, arquivos hash-flat, 0600/0700, header validado, `renameat` sob lock.
+8. S3: streaming com `expected_size`, `range=true`, `digest=false`, `conditional_write=false`,
+   `promote` → `UnsupportedCapability`; HTTP só loopback explícito.
+9. Redação: sem path/token/credential/endpoint/SDK message em `Error`, `Debug` ou span.
+
+## Erros
+
+`Error` `#[non_exhaustive]`: `InvalidPath`, `NotFound`, `StateConflict`, `PreconditionFailed`,
+`InvalidRange`, `TooLarge`, `IntegrityMismatch`, `UnsupportedCapability`, `ConfigInvalid`,
+`Io{source}`, `Timeout` (único retentável), `TokenInvalid`, `TokenExpired`, `WrongOperation`.
+Códigos `storage.*`; `exit_code` canônico (2/3/4/5/6/7).
+
+## Observabilidade e fronteira
+
+- Spans via `commons_auy` (`auy-storage`, `auy-storage.internal`), módulo `"storage"`, sem
+  argumentos; allowlist fechada; sem subscriber/OTEL no crate.
+- HTTP/streaming/cache/CSP/agent/MCP/protobuf/confirmacão ficam no root/`router-auy`.
+- Testes UI provam ausência de `Default`/aridade/`UrlPolicy` privada; testes de disco/S3 cobrem
+  contenção, atomicidade, capabilities e redação.
+
+## Operação
+
+Temporários em `.staging/` com `DropGuard`; lock por path em `lock_dir`; S3 real requer teste
+`ignored` com `STORAGE_S3_TEST_*`; sem serviço o estado é `not_run`. Runbook em
+`docs/ops/runbook.md`.

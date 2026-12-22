@@ -1,6 +1,6 @@
 # Etapa 5 — digestão e otimização (features opcionais)
 
-**Status: rascunho.** plano de implementação; não é contrato. Depende das etapas 0–4. Entrega as
+**Status: implementado (etapa 5).** plano histórico; decisões vigentes em `docs/adr/0004`–`0015` e evidências em `docs/evidence/`. Não é contrato. Depende das etapas 0–4. Entrega as
 extensões descritas em [`05-digestao-e-otimizacao-de-assets.md`](05-digestao-e-otimizacao-de-assets.md)
 atrás de features **off por padrão**, sem alterar o contrato do storage, sem criar porta pública
 nova e sem colocar ferramenta pesada no núcleo. O root continua dono da fila, lease, HTTP,
