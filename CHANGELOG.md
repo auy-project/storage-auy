@@ -3,6 +3,26 @@
 All notable changes to this project are documented here. Format follows Keep a Changelog and
 Semantic Versioning.
 
+## [0.2.0] - 2026-12-22
+
+### Adicionado
+
+- `DigestWorker::promote_outputs(&DigestOutcome)`: promove derivados `Quarantined` por ETag,
+  reconfere `Ready` por `head` (ETag/tamanho/digest) e propaga `digest.output_conflict` sem
+  apagar o que já foi promovido (ADR 0018).
+
+### Corrigido
+
+- Contagem de páginas PDF extraída para helper compartilhado entre `digest-pdf` e `digest-docs`,
+  tolerante a `/Type/Page`, `/Type /Page` e whitespace, ignorando `/Pages`/lookalikes; saída sem
+  contagem observável falha fechada em `max_pages` e entrada não observável registra limitação
+  (ADR 0017).
+
+### Alterado
+
+- Versão do workspace elevada para `0.2.0`; README, SKILL, llms, USAGE, MODULE e evidências
+  sincronizados com as etapas 0–5 e com `DigestWorker::promote_outputs`.
+
 ## [0.1.0] - 2026-12-22
 
 ### Added

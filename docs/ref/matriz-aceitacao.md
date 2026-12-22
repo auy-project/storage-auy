@@ -17,4 +17,5 @@
 | Digestão/imagem/áudio/PDF/planilha/vídeo/docs/zip/código | testes de cada fatia em `tests/digest_*.rs` (all-features) | `pass`; ferramentas reais `#[ignore]` sob demanda |
 | `encrypt-at-rest` | `cargo test --all-features --test encrypt_at_rest` | `pass` Memory/Disk; S3 real `not_run` |
 | Exportação com senha | `cargo test --all-features --test digest_export` | `pass`; `7z` externo `#[ignore]` passou localmente |
+| PDF fail-closed + promoção idempotente | `cargo test --all-features --test digest_pdf_pages --test digest` | `pass`; `promote_outputs` e `max_pages` fechado |
 | Pacote | `cargo package --allow-dirty --locked` | `pass` local; CI sem dirty |

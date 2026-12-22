@@ -5,8 +5,9 @@ ETag, URLs assinadas opacas e backends injetados (memória, disco confinado e S3
 Extensões opcionais de digestão/otimização de assets, criptografia em repouso e exportação com
 senha ficam atrás de features desligadas por padrão.
 
-**Estado:** etapas 0–5 implementadas e verificadas localmente. Contrato: [`MODULE.md`](MODULE.md).
-Uso detalhado: [`USAGE.md`](USAGE.md). Evidência e `not_run`: [`docs/evidence/`](docs/evidence/).
+**Estado:** versão 0.2.0; etapas 0–5 implementadas e verificadas localmente. Contrato:
+[`MODULE.md`](MODULE.md). Uso detalhado: [`USAGE.md`](USAGE.md). Evidência e `not_run`:
+[`docs/evidence/`](docs/evidence/).
 
 ## Começar por
 
@@ -51,4 +52,5 @@ biblioteca nunca embute HTML/JS de página no storage: `DigestOutcome.presentati
 
 O relatório de gates, incluindo `not_run` (S3/RustFS sem serviço, validador PDF/UA real, provedor
 de transcrição real, revisão manual de navegador/AT, CLI MAIA), fica em
-[`docs/evidence/`](docs/evidence/). Não há publicação nesta etapa.
+[`docs/evidence/`](docs/evidence/). A versão 0.2.0 é publicada pelo owner/CI a partir da tag `v0.2.0` após `cargo package` e
+`cargo publish --dry-run --locked`.

@@ -6,7 +6,7 @@
 
 #![forbid(unsafe_code)]
 #![deny(missing_docs, unreachable_pub)]
-#![doc(html_root_url = "https://docs.rs/storage-auy/0.1.0")]
+#![doc(html_root_url = "https://docs.rs/storage-auy/0.2.0")]
 
 pub mod contract;
 pub mod port;
@@ -68,6 +68,8 @@ mod digest_export;
 mod digest_image;
 #[cfg(feature = "digest-pdf")]
 mod digest_pdf;
+#[cfg(any(feature = "digest-pdf", feature = "digest-docs"))]
+mod digest_pdf_pages;
 #[cfg(feature = "digest-sheets")]
 mod digest_sheets;
 #[cfg(feature = "digest-video")]

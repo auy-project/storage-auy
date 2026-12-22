@@ -6,7 +6,7 @@
 | S3/RustFS real | `not_run` (sem serviço) | [`s3-rustfs.md`](s3-rustfs.md) |
 | Imagem (`digest-image`) | `pass` (fakes+sandbox; smoke real `#[ignore]` passou localmente) | [`image.md`](image.md) |
 | Áudio/transcrição (`digest-audio`, `digest-ai-transcribe`) | `pass` (fakes+sandbox; FFmpeg real; provedor IA real `not_run`) | [`audio.md`](audio.md) |
-| PDF (`digest-pdf`) | `pass` (fakes+Ghostscript real; veraPDF/PDF-UA real `not_run`) | [`pdf.md`](pdf.md) |
+| PDF (`digest-pdf`) | `pass` (fakes+Ghostscript real, contagem fail-closed; veraPDF/PDF-UA real `not_run`) | [`pdf.md`](pdf.md) |
 | Planilhas (`digest-sheets`) | `pass` (offscreen; navegador/AT/Office `not_run`) | [`sheets.md`](sheets.md) |
 | Documentos (`digest-docs`) | `pass` (sanitizador/offline; LibreOffice real `#[ignore]` não executado) | [`docs.md`](docs.md) |
 | Vídeo (`digest-video`) | `pass` (fakes+sandbox; FFmpeg real `#[ignore]` passou localmente) | [`video.md`](video.md) |

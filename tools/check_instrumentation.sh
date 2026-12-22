@@ -46,6 +46,7 @@ required_ops=(
   'storage.s3.promote|internal'
   'storage.digest.plan|public'
   'storage.digest.execute|public'
+  'storage.digest.promote_outputs|public'
   'storage.digest.sweep|public'
   'storage.digest.recipe|internal'
   'storage.encrypt_at_rest.new|public'

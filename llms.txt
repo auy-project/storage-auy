@@ -4,8 +4,8 @@
 > opacas e backends injetados (memória, disco confinado, S3/RustFS opcional). Contrato:
 > [`MODULE.md`](MODULE.md); em conflito, `MODULE.md` e rustdoc vencem.
 
-Versão `0.1.0` (etapas 0–4 implementadas; etapa 5 de digestão/at-rest apenas planejada).
-Rust 1.100 (edition 2024). Features off por padrão: `memory`, `links`, `disk`, `s3`.
+Versão `0.2.0` (etapas 0–5 implementadas; digestão/at-rest/exportação atrás de features opcionais).
+Rust 1.100 (edition 2024). Features off por padrão: `memory`, `links`, `disk`, `s3`, `digest` + receitas, `encrypt-at-rest` e `digest-password-export`.
 
 - [Contexto completo para agentes](llms-full.txt)
 - [Uso](USAGE.md)

@@ -197,7 +197,10 @@ Ok(())
   fingerprint; paths de saída são server-generated (sem nome original/extensão do usuário).
 - `DigestOutcome` contém variantes, `presentation` pura, `validation` (`Validated` vs `Unverified`
   honesto), `warnings` sanitizados e `outputs` em quarentena (CAS/idempotência); conflito é
-  `digest.output_conflict`. O root promove com `Storage::promote(path, observed_etag)` após scan.
+  `digest.output_conflict`. Depois do scan, use `DigestWorker::promote_outputs(&outcome)` — ele
+  promove `Quarantined` por ETag e reconfere `Ready` por `head` (ETag/tamanho/digest), propagando
+  `OutputConflict` sem apagar derivados já promovidos. `PdfRecipe::max_pages` falha fechado: saída
+  sem contagem de páginas observável devolve `LimitExceeded` (ADR 0017/0018).
 - Erros são `DigestError` sanitizados (`digest.*`, sem path/argv/segredo); `Display`/`Debug`
   redigem entradas sensíveis.
 - Ferramentas externas: cada papel (`ffmpeg`, `ffprobe`, `gs`, `transcribe`, ...) exige
@@ -291,7 +294,7 @@ let storage = Storage::new(Arc::new(backend), storage_limits);
 |---|---|---|
 | Sandbox | wrapper+hash+versão, stack fixo, `env_clear`, rede negada, kill de grupo | depende de `bwrap` presente; ausência falha fechada |
 | Fencing | ETag/tamanho reconferidos antes/depois e antes de publicar | ETag S3 é opaco; sem CAS S3 real neste marco |
-| Derivados | quarentena via `Storage::put`/CAS/idempotência; path server-generated | promoção/scan/página são do root |
+| Derivados | quarentena via `Storage::put`/CAS/idempotência; path server-generated; `DigestWorker::promote_outputs` promove/reconfere idempotente | scan/página são do root |
 | HTML/IA | sanitização server-side, sem rede/IA por padrão, sem HTML/JS no storage | revisão AT/navegador e provedor IA real `not_run` |
 | PDF/Office | perfis/validação explícitos; `Unverified` honesto | `verapdf`/PDF-UA real, LibreOffice real e compatibilidade Office `not_run`/ignorada |
 | ZIP/senha | parser bounded; AES-256 compatível; senha opaca | decifração ZIP hostil fora; ZIP não é at-rest |

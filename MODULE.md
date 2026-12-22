@@ -133,10 +133,15 @@ invariants:
     oracle: derived
     counterexample: "Fake tool executa sem wrapper, herdando PATH/segredo ou recebendo nome original em argv."
   - id: storage.digest.output.quarantine
-    rule: "Todo derivado entra por Storage::put em Quarantined com path server-generated e CAS/idempotência; divergência é digest.output_conflict."
-    test: copy_outcome_metadata_is_pure_and_presentation_has_no_html, image_put_derivatives_are_quarantined, zip_extracts_entries_as_individual_quarantined_objects
+    rule: "Todo derivado entra por Storage::put em Quarantined com path server-generated e CAS/idempotência; divergência é digest.output_conflict; `promote_outputs` promove Quarantined por ETag, reconfere Ready por head e propaga OutputConflict sem apagar já promovidos."
+    test: copy_outcome_metadata_is_pure_and_presentation_has_no_html, image_put_derivatives_are_quarantined, zip_extracts_entries_as_individual_quarantined_objects, promote_outputs_is_idempotent_and_rejects_tampered_outcome, promote_outputs_partial_failure_keeps_first_and_retry_is_idempotent
     oracle: derived
-    counterexample: "Worker grava derivado em Ready ou sobrescreve saída concorrente divergente."
+    counterexample: "Worker grava derivado em Ready, sobrescreve saída concorrente divergente ou promove Replay/Ready sem reconferir ETag/tamanho/digest."
+  - id: storage.digest.pdf.max_pages
+    rule: "Contagem de páginas PDF compartilhada tolera `/Type/Page` com ou sem whitespace e ignora `/Pages`/lookalikes; ausência de contagem observável na saída falha fechada com LimitExceeded e na entrada registra limitação sem inventar zero."
+    test: pdf_page_scan_tolerates_spacing_and_ignores_pages_and_lookalikes, pdf_unobservable_input_uses_output_count_and_records_limitation, pdf_unobservable_output_fails_closed_for_max_pages, pdf_output_over_max_pages_is_rejected
+    oracle: derived
+    counterexample: "PDF `/Type/Page` conta zero e passa por max_pages; saída sem objetos de página é publicada sem limite."
   - id: storage.digest.presentation.pure
     rule: "PresentationMetadata é dado puro (sem HTML/srcset/sizes/track/JS) e o consumidor decide página; validation distingue Validated de Unverified."
     test: image_metadata_is_presentation_only_without_html, pdf_validation_result_recorded_and_unverified_blocks_claim
@@ -227,7 +232,8 @@ Features aditivas, `default = []`:
   conferidos, `env_clear`, argv fixo, rede negada, timeout/kill de grupo); ADRs 0008–0015
   registram versão/licença/opções/limites. Tool ausente/validador ausente é `not_run`/`unverified`.
 - Saídas sempre em quarentena via `Storage::put`/CAS com path server-generated; apresentação pura
-  em `DigestOutcome.presentation`; nenhum HTML/JS/protocolo no storage.
+  em `DigestOutcome.presentation`; nenhum HTML/JS/protocolo no storage. Depois do scan, o root chama
+  `DigestWorker::promote_outputs(&outcome)` (ADR 0018); `PdfRecipe::max_pages` falha fechado quando a saída não tem contagem de páginas observável (ADR 0017).
 - Evidência local: `docs/evidence/*.md` (ferramentas reais verificadas quando instaladas:
   FFmpeg/ImageMagick?—ver `image.md`/`video.md`, Ghostscript em `pdf.md`, LibreOffice em
   `docs.md`, `7z` em `password-export.md`; validador `verapdf`/S3 real/`cargo-public-api`/
@@ -236,6 +242,15 @@ Features aditivas, `default = []`:
   páginas consumidoras exigem validador independente e revisão humana/AT; `encrypt-at-rest` v1
   bufferiza até `max_object_size`; OCR PDF não pinado retorna `UnsupportedInput`; decifração de
   ZIP hostil fica fora (política `Reject`/`SkipWithReport`).
+
+## Estado de publicação
+
+- `0.1.0` foi publicada no crates.io em 2026-12-22; `0.2.0` é esta árvore (tag `v0.2.0`) e
+  adiciona `DigestWorker::promote_outputs`, contagem PDF fail-closed e sincronização de docs.
+- Publicação manual/assinada pelo owner `auy-storage` após `./tools/verify.sh` verde 2×,
+  `cargo package --locked` e `cargo publish --dry-run --locked`; procedimento em
+  [`docs/ops/runbook.md`](docs/ops/runbook.md). O `min-publish-age` de `.cargo/config.toml` vale
+  para o release no registry.
 
 ## Não fazer
 

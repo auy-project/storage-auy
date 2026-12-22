@@ -271,6 +271,110 @@ async fn copy_outcome_metadata_is_pure_and_presentation_has_no_html() {
     );
 }
 
+#[tokio::test]
+async fn promote_outputs_is_idempotent_and_rejects_tampered_outcome() {
+    let temp = TempDir::new().expect("temp");
+    let storage = Storage::new(Arc::new(MemoryBackend::new()), storage_limits());
+    let source = put_source(&storage, "origem.bin", b"conteudo").await;
+    let worker = DigestWorker::new(storage.clone(), config(temp.path())).expect("worker");
+    let outcome = worker
+        .execute(DigestJob::new(
+            source.clone(),
+            DigestRecipe::Copy(CopyRecipe::new()),
+        ))
+        .await
+        .expect("outcome em quarentena");
+    assert_eq!(outcome.outputs[0].state, ObjectState::Quarantined);
+    let promoted = worker
+        .promote_outputs(&outcome)
+        .await
+        .expect("promoção dos derivados");
+    assert_eq!(promoted.len(), 1);
+    assert_eq!(promoted[0].state, ObjectState::Ready);
+    assert_eq!(promoted[0].etag, outcome.outputs[0].etag);
+    assert_eq!(promoted[0].digest, Some(outcome.outputs[0].digest));
+    let again = worker
+        .promote_outputs(&outcome)
+        .await
+        .expect("retry idempotente");
+    assert_eq!(again[0].etag, outcome.outputs[0].etag);
+
+    let repeated = worker
+        .execute(DigestJob::new(
+            source,
+            DigestRecipe::Copy(CopyRecipe::new()),
+        ))
+        .await
+        .expect("outcome idempotente");
+    assert_eq!(repeated.outputs[0].state, ObjectState::Ready);
+    let already_ready = worker
+        .promote_outputs(&repeated)
+        .await
+        .expect("Ready confere head");
+    assert_eq!(already_ready[0].state, ObjectState::Ready);
+
+    let mut tampered = outcome.clone();
+    tampered.outputs[0].etag = etag("tampered");
+    let error = worker
+        .promote_outputs(&tampered)
+        .await
+        .expect_err("ETag divergente deve conflitar");
+    assert!(matches!(error, DigestError::OutputConflict), "{error}");
+    assert_eq!(error.code(), "digest.output_conflict");
+}
+
+#[tokio::test]
+async fn promote_outputs_partial_failure_keeps_first_and_retry_is_idempotent() {
+    let temp = TempDir::new().expect("temp");
+    let storage = Storage::new(Arc::new(MemoryBackend::new()), storage_limits());
+    let source_a = put_source(&storage, "origem-a.bin", b"primeiro").await;
+    let source_b = put_source(&storage, "origem-b.bin", b"segundo").await;
+    let worker = DigestWorker::new(storage.clone(), config(temp.path())).expect("worker");
+    let outcome_a = worker
+        .execute(DigestJob::new(
+            source_a,
+            DigestRecipe::Copy(CopyRecipe::new()),
+        ))
+        .await
+        .expect("outcome A");
+    let outcome_b = worker
+        .execute(DigestJob::new(
+            source_b,
+            DigestRecipe::Copy(CopyRecipe::new()),
+        ))
+        .await
+        .expect("outcome B");
+    assert_ne!(outcome_a.outputs[0].path, outcome_b.outputs[0].path);
+
+    let mut partial = outcome_a.clone();
+    let good_second = outcome_b.outputs[0].clone();
+    let mut bad_second = good_second.clone();
+    bad_second.etag = etag("tampered");
+    partial.outputs = vec![outcome_a.outputs[0].clone(), bad_second];
+    let error = worker
+        .promote_outputs(&partial)
+        .await
+        .expect_err("segundo output divergente deve conflitar");
+    assert!(matches!(error, DigestError::OutputConflict), "{error}");
+
+    let first = storage
+        .head(&outcome_a.outputs[0].path)
+        .await
+        .expect("primeiro output promovido");
+    assert_eq!(first.state, ObjectState::Ready);
+    assert_eq!(first.etag, outcome_a.outputs[0].etag);
+
+    partial.outputs[1] = good_second;
+    let retried = worker
+        .promote_outputs(&partial)
+        .await
+        .expect("retry promove o restante com o primeiro já Ready");
+    assert_eq!(retried.len(), 2);
+    assert!(retried.iter().all(|info| info.state == ObjectState::Ready));
+    assert_eq!(retried[0].etag, outcome_a.outputs[0].etag);
+    assert_eq!(retried[1].etag, outcome_b.outputs[0].etag);
+}
+
 #[test]
 fn digest_error_redacts_paths_and_secrets() {
     let error = DigestError::InputInvalid;

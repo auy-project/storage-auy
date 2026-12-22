@@ -9,6 +9,7 @@ use crate::contract::MediaType;
 use crate::digest_config::DigestLimits;
 use crate::digest_error::DigestError;
 use crate::digest_hash::Fingerprint;
+use crate::digest_pdf_pages::pdf_page_count;
 use crate::digest_presentation::{
     BuiltOutput, DigestPlan, DocumentFormat, DocumentSet, PlanVariant, PresentationMetadata,
     RecipeExecution, ValidationReport, ValidationStatus,
@@ -208,7 +209,7 @@ pub(crate) fn plan_variants(
 
 struct SourceScan {
     encrypted: bool,
-    page_count: u32,
+    input_page_count: Option<u32>,
     missing_accessibility: Vec<&'static str>,
 }
 
@@ -233,13 +234,13 @@ pub(crate) async fn execute(
     if encrypted && matches!(recipe.encrypted_input_policy, EncryptedInputPolicy::Reject) {
         return Err(DigestError::InputInvalid);
     }
-    let page_count = count_page_objects(&bytes);
-    if page_count > recipe.max_pages {
+    let input_page_count = pdf_page_count(&bytes);
+    if input_page_count.is_some_and(|count| count > recipe.max_pages) {
         return Err(DigestError::LimitExceeded);
     }
     let scan = SourceScan {
         encrypted,
-        page_count,
+        input_page_count,
         missing_accessibility: missing_accessibility(&bytes),
     };
     let args = gs_args(recipe);
@@ -254,8 +255,14 @@ pub(crate) async fn execute(
     if has_active_content(&output) {
         return Err(DigestError::ValidationFailed);
     }
+    let Some(page_count) = pdf_page_count(&output) else {
+        return Err(DigestError::LimitExceeded);
+    };
+    if page_count > recipe.max_pages {
+        return Err(DigestError::LimitExceeded);
+    }
     let validation = validate(worker, recipe, workspace, &output, &scan).await?;
-    let presentation = presentation_metadata(&output, scan.page_count);
+    let presentation = presentation_metadata(&output, page_count);
     Ok(RecipeExecution {
         outputs: vec![BuiltOutput {
             variant: recipe.profile.as_str().into(),
@@ -273,7 +280,7 @@ fn presentation_metadata(output: &[u8], page_count: u32) -> PresentationMetadata
     PresentationMetadata::Document(DocumentSet {
         title: extract_pdf_text(output, b"/Title"),
         language: extract_pdf_text(output, b"/Lang"),
-        page_count: (page_count != 0).then_some(page_count),
+        page_count: Some(page_count),
         formats: vec![DocumentFormat::Pdf],
     })
 }
@@ -298,6 +305,10 @@ async fn validate(
             "entrada criptografada sob política Allow: sem senha, sem decriptação silenciosa"
                 .into(),
         );
+    }
+    if scan.input_page_count.is_none() {
+        limitations
+            .push("contagem de páginas da entrada não observada; teto conferido na saída".into());
     }
     if accessible_gap {
         limitations.push(
@@ -404,17 +415,6 @@ fn contains_bytes(haystack: &[u8], needle: &[u8]) -> bool {
     haystack
         .windows(needle.len())
         .any(|window| window == needle)
-}
-
-fn count_page_objects(bytes: &[u8]) -> u32 {
-    const NEEDLE: &[u8] = b"/Type /Page";
-    let mut count = 0_u32;
-    for (offset, window) in bytes.windows(NEEDLE.len()).enumerate() {
-        if window == NEEDLE && bytes.get(offset.saturating_add(NEEDLE.len())) != Some(&b's') {
-            count = count.saturating_add(1);
-        }
-    }
-    count
 }
 
 fn missing_accessibility(bytes: &[u8]) -> Vec<&'static str> {

@@ -45,15 +45,13 @@
 
    Resultado: `pass`. O comando amplo
    `cargo clippy --locked --features "digest-image,memory" --all-targets -- -D warnings`
-   não fecha neste checkout porque `tests/digest_pdf.rs` (outra slice, presente na árvore)
-   recebe `missing_docs` no crate de teste; não é código de `digest-image`. O lint de
-   `src/digest_image*.rs` e dos dois testes de imagem está limpo.
+   passou no fechamento de `0.2.0` (a falha anterior de `tests/digest_pdf.rs` foi resolvida);
+   `src/digest_image*.rs` e os dois testes de imagem permanecem limpos.
 
 4. Comprimento de arquivos: `src/digest_image.rs` (342), `src/digest_image_pipeline.rs`
-   (352), `src/digest_image_probe.rs` (176), `tests/digest_image.rs` (383),
+   (349), `src/digest_image_probe.rs` (174), `tests/digest_image.rs` (383),
    `tests/digest_image_extra.rs` (204), `tests/digest_image/support.rs` (279) — todos
-   ≤ 500 linhas. O gate global ainda lista `src/digest_presentation.rs` (base/outra slice) e
-   `tests/digest_pdf.rs`/`tests/digest_audio.rs` (outras slices), fora deste escopo.
+   ≤ 500 linhas. O gate global `bash tools/check_file_length.sh .` está verde em `0.2.0`.
 
 ## Cobertura provada pelos testes
 

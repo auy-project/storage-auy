@@ -24,7 +24,8 @@ use sha2::{Digest, Sha256 as Sha256Hasher};
 use tokio::io::AsyncWriteExt;
 
 use crate::contract::{
-    GetOptions, MediaType, Metadata, ObjectInfo, ObjectPath, PutOptions, Sha256, WritePrecondition,
+    GetOptions, MediaType, Metadata, ObjectInfo, ObjectPath, ObjectState, PutOptions, Sha256,
+    WritePrecondition,
 };
 use crate::digest_config::DigestConfig;
 use crate::digest_error::DigestError;
@@ -107,6 +108,57 @@ impl DigestWorker {
         auy_trace_result!(public, "storage", "storage.digest.execute", {
             self.execute_inner(job).await
         })
+    }
+
+    /// Promove os derivados do outcome de forma idempotente depois da decisão de scan.
+    ///
+    /// Derivados `Quarantined` usam `Storage::promote` com o ETag observado; derivados já
+    /// `Ready` têm ETag, tamanho e digest reconferidos com `Storage::head`. Repetir a chamada
+    /// sobre um outcome já promovido é idempotente; divergência propaga conflito.
+    ///
+    /// # Errors
+    ///
+    /// Propaga ausência, conflito de estado (`OutputConflict`), backend sem
+    /// `conditional_write` ou erro de I/O sanitizado.
+    pub async fn promote_outputs(
+        &self,
+        outcome: &DigestOutcome,
+    ) -> Result<Vec<ObjectInfo>, DigestError> {
+        auy_trace_result!(public, "storage", "storage.digest.promote_outputs", {
+            self.promote_outputs_inner(outcome).await
+        })
+    }
+
+    async fn promote_outputs_inner(
+        &self,
+        outcome: &DigestOutcome,
+    ) -> Result<Vec<ObjectInfo>, DigestError> {
+        let mut promoted = Vec::with_capacity(outcome.outputs.len());
+        for output in &outcome.outputs {
+            let info = match output.state {
+                ObjectState::Quarantined => self
+                    .storage
+                    .promote(&output.path, &output.etag)
+                    .await
+                    .map_err(DigestError::from_storage)?,
+                ObjectState::Ready => self
+                    .storage
+                    .head(&output.path)
+                    .await
+                    .map_err(DigestError::from_storage)?,
+            };
+            if info.state != ObjectState::Ready
+                || info.etag != output.etag
+                || info.size != output.size
+                || info.digest != Some(output.digest)
+            {
+                return Err(DigestError::from_storage(
+                    crate::contract::Error::StateConflict,
+                ));
+            }
+            promoted.push(info);
+        }
+        Ok(promoted)
     }
 
     #[allow(

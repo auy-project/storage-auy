@@ -17,10 +17,12 @@ use crate::digest_worker::DigestWorker;
 use crate::digest_workspace::Workspace;
 
 use super::sanitize::{self, LinkPolicy, SanitizedDocument};
+use crate::digest_pdf_pages::pdf_page_count;
+
 use super::tools::{
     SourceContent, effective_lang, effective_output_max, effective_title, enforce_doc_pages,
-    enforce_output_size, enforce_pages, estimate_text_pages, pdf_page_count, run_libreoffice,
-    validate_input, validate_pdf,
+    enforce_output_size, enforce_pages, estimate_text_pages, run_libreoffice, validate_input,
+    validate_pdf,
 };
 use super::{
     DocumentInputFormat, DocumentOutput, DocumentRecipe, PDF_FALLBACK_BYTES_PER_PAGE, ToolTarget,

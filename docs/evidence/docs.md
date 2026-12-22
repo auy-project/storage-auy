@@ -53,7 +53,8 @@
 - Metadados de DOCX/ODT/PDF externos: `strip_metadata` zera `DocumentSet` e gera aviso
   `digest.metadata_strip_best_effort`, mas o LibreOffice pode preservar metadados internos.
 - Imagens e `alt` de entradas binárias não são extraídos nem inventados; `img` é omitida no HTML.
-- `max_pages` em PDF usa contagem de `/Type /Page` quando visível e fallback de 100000
-  bytes/página com aviso `digest.page_count_estimated`.
+- `max_pages` em PDF usa o helper compartilhado com `digest-pdf` (`/Type/Page` com/sem
+  whitespace, ignorando `/Pages`/lookalikes); saída sem contagem observável falha fechada
+  (`LimitExceeded`) e não usa fallback estimado (ADR 0017).
 - Checagem de macro/cifra em ZIP é por marcadores brutos (conservadora) sem descompactar.
 - Sem fuzz/auditoria externa do sanitizador; ver `Não provado` no ADR 0012.

@@ -5,7 +5,7 @@ description: >
   AEAD capability URLs in Rust. Covers limits, backends (memory/disk/S3), redaction and tests.
   Load when writing, reviewing or operating storage-auy code.
 category: rust
-version: "0.1.0"
+version: "0.2.0"
 tags: [rust, storage, quarantine, signed-url, s3, disk]
 license: "MIT OR Apache-2.0"
 ---
@@ -43,9 +43,24 @@ O sinal é `./tools/verify.sh`.
    `UploadUrl`/`DownloadUrl`; `verify_*` valida antes do I/O; root chama `Storage` e responde.
 4. Erros: `Error` tem `code`/`exit_code`/`retryable`/`reproduce`/`hint`; envelope HTTP é do root.
 
+## Digestão, at-rest e exportação
+
+- Features opcionais (`default = []`): `digest` + receitas, `encrypt-at-rest` e
+  `digest-password-export`; nenhuma altera a semântica do núcleo.
+- Todo derivado nasce em quarentena via `Storage::put`/CAS com path server-generated; depois do
+  scan, o root chama `DigestWorker::promote_outputs(&outcome)`, que promove `Quarantined` por ETag,
+  reconfere `Ready` por `head` (ETag/tamanho/digest) e propaga `digest.output_conflict` sem apagar
+  derivados já promovidos (ADR 0018).
+- Ferramentas externas rodam em sandbox fail-closed (wrapper/binário com SHA-256 e versão
+  conferidos, `env_clear`, argv fixo, rede negada, timeout/kill de grupo); `DigestOutcome.presentation`
+  é dado puro e `Unverified`/`ValidationFailed` nunca viram conforme.
+- `PdfRecipe::max_pages` conta `/Type/Page` tolerando whitespace, ignora `/Pages`/lookalikes e
+  falha fechado com `LimitExceeded` quando a saída não tem contagem observável (ADR 0017).
+- `encrypt-at-rest` é independente do digest; senha ZIP é opaca e não substitui at-rest.
+
 ## Não fazer
 
 - Não adicionar defaults, fallback de ambiente, segunda identidade (`FileId`) ou estado paralelo.
 - Não declarar capability sem teste; não prometer S3 condicional/promoção sem prova em RustFS.
 - Não logar path/token/credential/stderr de ferramenta; não colocar HTML/protobuf/MCP no crate.
-- Não tratar etapa 5 (`digest-*`, `encrypt-at-rest`) como existente: está apenas planejada.
+

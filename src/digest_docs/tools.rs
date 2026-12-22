@@ -225,35 +225,3 @@ pub(super) fn enforce_doc_pages(
     let pages = u32::try_from(doc.estimated_pages()).map_err(|_| DigestError::LimitExceeded)?;
     enforce_pages(pages, max_pages)
 }
-
-pub(super) fn pdf_page_count(bytes: &[u8]) -> Option<u32> {
-    const TYPE_NEEDLE: &[u8] = b"/Type";
-    const PAGE_NEEDLE: &[u8] = b"/Page";
-    let mut count = 0_u32;
-    let mut index = 0_usize;
-    while let Some(slice) = bytes.get(index..) {
-        let Some(offset) = slice
-            .windows(TYPE_NEEDLE.len())
-            .position(|window| window == TYPE_NEEDLE)
-        else {
-            break;
-        };
-        let mut probe = index
-            .saturating_add(offset)
-            .saturating_add(TYPE_NEEDLE.len());
-        while matches!(bytes.get(probe), Some(b' ' | b'\t' | b'\r' | b'\n')) {
-            probe = probe.saturating_add(1);
-        }
-        let end = probe.saturating_add(PAGE_NEEDLE.len());
-        if bytes.get(probe..end) == Some(PAGE_NEEDLE)
-            && !bytes
-                .get(end)
-                .copied()
-                .is_some_and(|byte| byte.is_ascii_alphanumeric())
-        {
-            count = count.saturating_add(1);
-        }
-        index = end.max(index.saturating_add(1));
-    }
-    (count > 0).then_some(count)
-}

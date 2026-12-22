@@ -19,3 +19,5 @@
 | [0014](0014-zip-parser.md) | Parser ZIP bounded em processo, sem execução de entradas | aceita |
 | [0015](0015-code-html.md) | HTML estático de código escapado, sem highlighter/execução em runtime | aceita |
 | [0016](0016-precondicao-ausencia-e-limites-servico.md) | Precondição de ausência explícita no port e aplicação dos limites de serviço | aceita |
+| [0017](0017-contagem-pdf-tolerante-e-falha-fechada.md) | Contagem de páginas PDF tolerante compartilhada e `max_pages` fail-closed | aceita |
+| [0018](0018-promocao-idempotente-de-derivados.md) | `DigestWorker::promote_outputs` idempotente com reconferência de ETag/tamanho/digest | aceita |

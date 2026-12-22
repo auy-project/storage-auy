@@ -3,9 +3,9 @@
 ## Identidade e estado
 
 - Módulo MAIA `storage`, token `object`, owner `auy-storage`, `adoption: critical`.
-- Marco atual: etapas 0–5 implementadas (contrato/provas, portas/memória, URLs/AEAD, disco/S3,
-  `digest-*`, `encrypt-at-rest`, `digest-password-export`); etapas 6–7 pendentes em
-  `docs/design/13` e `docs/design/14`.
+- Versão `0.2.0` (tag `v0.2.0`); etapas 0–5 implementadas (contrato/provas, portas/memória,
+  URLs/AEAD, disco/S3, `digest-*`, `encrypt-at-rest`, `digest-password-export`); etapas 6–7 são
+  planos históricos em `docs/design/13` e `docs/design/14`.
 - Gate: `./tools/verify.sh` (catálogo com `pass|fail|not_run`); `--strict` promove `not_run` a
   falha. `python3 tools/gen_boundaries.py --check`; `bash tools/check_instrumentation.sh --self-test`.
 
@@ -24,6 +24,11 @@
   `UploadUrl`, `DownloadUrl`; `links`: `AeadTokenCodec`, `Keyring`, `SigningKey`.
 - Backends: `MemoryBackend` (`memory`), `DiskBackend`/`DiskConfig` (`disk`),
   `S3Backend`/`S3Config`/`S3Credentials`/`S3TlsMode` (`s3`).
+- Etapa 5 (features opcionais, `default = []`): `digest` com `DigestWorker`, `DigestPlan`,
+  `DigestOutcome`, `DigestRecipe`, `DigestLimits`, `SandboxConfig`, `ToolConfig`; receitas
+  `ImageRecipe`, `AudioRecipe`, `PdfRecipe`, `SpreadsheetRecipe`, `VideoRecipe`, `DocumentRecipe`,
+  `ArchiveRecipe`, `CodeRecipe`, `PasswordExportRecipe`; `EncryptedBackend`/`EncryptedConfig`/
+  `EncryptedKeyring`; senha opaca `ExportPassword`; `DigestWorker::promote_outputs(&outcome)`.
 
 ## Invariantes (resumo; detalhe em MODULE.md)
 
@@ -37,24 +42,33 @@
 8. S3: streaming com `expected_size`, `range=true`, `digest=false`, `conditional_write=false`,
    `promote` → `UnsupportedCapability`; HTTP só loopback explícito.
 9. Redação: sem path/token/credential/endpoint/SDK message em `Error`, `Debug` ou span.
+10. Derivados: sempre em quarentena via `Storage::put`/CAS/idempotência, path server-generated;
+    `DigestWorker::promote_outputs` promove Quarantined por ETag, reconfere Ready por head
+    (ETag/tamanho/digest) e propaga `digest.output_conflict` sem apagar já promovidos (ADR 0018).
+11. PDF: contagem compartilhada tolera `/Type/Page` com/sem whitespace, ignora `/Pages`/lookalikes;
+    saída sem contagem observável falha fechada em `max_pages`; entrada não observável registra
+    limitação sem inventar zero (ADR 0017).
 
 ## Erros
 
 `Error` `#[non_exhaustive]`: `InvalidPath`, `NotFound`, `StateConflict`, `PreconditionFailed`,
 `InvalidRange`, `TooLarge`, `IntegrityMismatch`, `UnsupportedCapability`, `ConfigInvalid`,
 `Io{source}`, `Timeout` (único retentável), `TokenInvalid`, `TokenExpired`, `WrongOperation`.
-Códigos `storage.*`; `exit_code` canônico (2/3/4/5/6/7).
+Códigos `storage.*`; `exit_code` canônico (2/3/4/5/6/7). `DigestError` usa `digest.*`, sem
+path/argv/segredo; `Display`/`Debug` redigem entradas sensíveis.
 
 ## Observabilidade e fronteira
 
 - Spans via `commons_auy` (`auy-storage`, `auy-storage.internal`), módulo `"storage"`, sem
   argumentos; allowlist fechada; sem subscriber/OTEL no crate.
-- HTTP/streaming/cache/CSP/agent/MCP/protobuf/confirmacão ficam no root/`router-auy`.
-- Testes UI provam ausência de `Default`/aridade/`UrlPolicy` privada; testes de disco/S3 cobrem
-  contenção, atomicidade, capabilities e redação.
+- HTTP/streaming/cache/CSP/agent/MCP/protobuf/confirmação ficam no root/`router-auy`.
+- Ferramentas externas rodam em sandbox fail-closed; `DigestOutcome.presentation` é dado puro;
+  `Unverified`/`ValidationFailed` nunca viram conformidade.
+- Testes UI provam ausência de `Default`/aridade/`UrlPolicy` privada/senha opaca; testes de
+  disco/S3 cobrem contenção, atomicidade, capabilities e redação; UI digest cobre pass/compile-fail.
 
 ## Operação
 
 Temporários em `.staging/` com `DropGuard`; lock por path em `lock_dir`; S3 real requer teste
 `ignored` com `STORAGE_S3_TEST_*`; sem serviço o estado é `not_run`. Runbook em
-`docs/ops/runbook.md`.
+`docs/ops/runbook.md`. Evidência por fatia e `not_run` em `docs/evidence/README.md`.
