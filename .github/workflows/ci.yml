@@ -15,6 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: checkout html-auy irmão
+        run: git clone --depth 1 --branch v0.4.0 https://github.com/auy-project/html-auy.git ../html-auy
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.100.1"
@@ -37,6 +39,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: checkout html-auy irmão
+        run: git clone --depth 1 --branch v0.4.0 https://github.com/auy-project/html-auy.git ../html-auy
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.100.1"
@@ -49,8 +53,12 @@ jobs:
   package:
     name: package + publish dry-run
     runs-on: ubuntu-latest
+    env:
+      CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE: allow
     steps:
       - uses: actions/checkout@v4
+      - name: checkout html-auy irmão
+        run: git clone --depth 1 --branch v0.4.0 https://github.com/auy-project/html-auy.git ../html-auy
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.100.1"
