@@ -32,6 +32,12 @@ pub(crate) struct Workspace {
 impl Workspace {
     /// Cria `workspace_root/digest-<fingerprint>-<pid>-<seq>` com modo 0700 e abre um fd seguro.
     pub(crate) fn create(workspace_root: &Path, fingerprint: &Sha256) -> Result<Self, DigestError> {
+        commons_auy::auy_trace_result!(internal, "storage", "storage.digest.workspace.create", {
+            Self::create_inner(workspace_root, fingerprint)
+        })
+    }
+
+    fn create_inner(workspace_root: &Path, fingerprint: &Sha256) -> Result<Self, DigestError> {
         ensure_root(workspace_root)?;
         let sequence = WORKSPACE_COUNTER.fetch_add(1, Ordering::Relaxed);
         let pid = std::process::id();
@@ -67,10 +73,17 @@ impl Workspace {
 
     /// Cria/trunca a entrada fixa com modo 0600 sem seguir symlink.
     pub(crate) fn create_input(&self) -> Result<File, DigestError> {
-        self.open_beneath(
-            "input.bin",
-            OFlags::WRONLY | OFlags::CREATE | OFlags::TRUNC,
-            Mode::from_raw_mode(0o600),
+        commons_auy::auy_trace_result!(
+            internal,
+            "storage",
+            "storage.digest.workspace.create_input",
+            {
+                self.open_beneath(
+                    "input.bin",
+                    OFlags::WRONLY | OFlags::CREATE | OFlags::TRUNC,
+                    Mode::from_raw_mode(0o600),
+                )
+            }
         )
     }
 
@@ -81,7 +94,12 @@ impl Workspace {
 
     /// Lê a entrada fixa com teto explícito antes de alocar.
     pub(crate) fn read_input_limited(&self, max: u64) -> Result<Vec<u8>, DigestError> {
-        self.read_relative_limited("input.bin", max)
+        commons_auy::auy_trace_result!(
+            internal,
+            "storage",
+            "storage.digest.workspace.read_input",
+            { self.read_relative_limited("input.bin", max) }
+        )
     }
 
     /// Abre um arquivo de saída fixo para leitura sem seguir symlink.
@@ -94,10 +112,17 @@ impl Workspace {
 
     /// Grava bytes em arquivo 0600 com nome fixo interno e `O_NOFOLLOW`.
     pub(crate) fn write_output(&self, file_name: &str, bytes: &[u8]) -> Result<(), DigestError> {
-        if !valid_file_name(file_name) {
-            return Err(DigestError::ConfigInvalid);
-        }
-        self.write_relative(file_name, bytes)
+        traced_sync!(
+            internal,
+            "storage",
+            "storage.digest.workspace.write_output",
+            {
+                if !valid_file_name(file_name) {
+                    return Err(DigestError::ConfigInvalid);
+                }
+                self.write_relative(file_name, bytes)
+            }
+        )
     }
 
     /// Cria/trunca um arquivo de saída fixo para escrita incremental, sem symlink.
@@ -126,10 +151,17 @@ impl Workspace {
         file_name: &str,
         max: u64,
     ) -> Result<Vec<u8>, DigestError> {
-        if !valid_file_name(file_name) {
-            return Err(DigestError::ConfigInvalid);
-        }
-        self.read_relative_limited(file_name, max)
+        traced_sync!(
+            internal,
+            "storage",
+            "storage.digest.workspace.read_output",
+            {
+                if !valid_file_name(file_name) {
+                    return Err(DigestError::ConfigInvalid);
+                }
+                self.read_relative_limited(file_name, max)
+            }
+        )
     }
 
     /// Tamanho de arquivo interno validado sem seguir symlink.
@@ -299,6 +331,12 @@ fn ensure_root(root: &Path) -> Result<(), DigestError> {
 
 /// Remove workspaces `digest-*` órfãos na raiz configurada; retorna a quantidade removida.
 pub(crate) fn sweep_stale(root: &Path) -> Result<u32, DigestError> {
+    commons_auy::auy_trace_result!(internal, "storage", "storage.digest.workspace.sweep", {
+        sweep_stale_inner(root)
+    })
+}
+
+fn sweep_stale_inner(root: &Path) -> Result<u32, DigestError> {
     if !root.exists() {
         return Ok(0);
     }

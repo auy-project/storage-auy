@@ -6,6 +6,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};
 use chacha20poly1305::{Key, XChaCha20Poly1305, XNonce};
+use commons_auy::auy_trace_result;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256 as Sha256Hasher};
 use zeroize::{Zeroize, Zeroizing};
@@ -70,24 +71,28 @@ pub(super) struct ExpectedPath<'a>(pub(super) Option<&'a ObjectPath>);
 
 /// Id físico opaco determinístico: HMAC-SHA-256 sobre namespace + path lógico.
 pub(super) fn opaque_id(config: &EncryptedConfig, path: &ObjectPath) -> Result<ObjectPath, Error> {
-    let digest = hmac_sha256(
-        &config.layout_key,
-        &[
-            ID_LABEL,
-            config.namespace.as_bytes(),
-            path.as_str().as_bytes(),
-        ],
-    );
-    let hex = Sha256::from_bytes(digest).to_hex();
-    ObjectPath::parse(&hex).map_err(|_| Error::ConfigInvalid)
+    auy_trace_result!(internal, "storage", "storage.encrypt_at_rest.opaque_id", {
+        let digest = hmac_sha256(
+            &config.layout_key,
+            &[
+                ID_LABEL,
+                config.namespace.as_bytes(),
+                path.as_str().as_bytes(),
+            ],
+        );
+        let hex = Sha256::from_bytes(digest).to_hex();
+        ObjectPath::parse(&hex).map_err(|_| Error::ConfigInvalid)
+    })
 }
 
 /// ETag do wrapper derivado do digest forte do plaintext.
 pub(super) fn plaintext_etag(digest: &Sha256) -> Result<Etag, Error> {
-    let mut text = String::with_capacity(71);
-    text.push_str("sha256:");
-    text.push_str(&digest.to_hex());
-    Etag::try_new(text.into_boxed_str())
+    auy_trace_result!(internal, "storage", "storage.encrypt_at_rest.etag", {
+        let mut text = String::with_capacity(71);
+        text.push_str("sha256:");
+        text.push_str(&digest.to_hex());
+        Etag::try_new(text.into_boxed_str())
+    })
 }
 
 pub(super) fn info_from_header(
@@ -115,83 +120,85 @@ pub(super) fn encrypt_container(
     header: &Header,
     plaintext: &[u8],
 ) -> Result<Vec<u8>, Error> {
-    let (kid, key) = keyring.active();
-    let mut nonce = [0_u8; NONCE_BYTES];
-    getrandom::fill(&mut nonce)
-        .map_err(|_| Error::io(std::io::Error::other("entropy source unavailable")))?;
-    let header_key = Zeroizing::new(derive_header_key(key, opaque, &nonce));
-    let payload_key = Zeroizing::new(derive_payload_key(key, opaque));
-    let wire = WireHeader {
-        version: VERSION,
-        path: header.path.as_str().to_owned(),
-        size: header.size,
-        chunk_bytes: header.chunk_bytes,
-        digest: *header.digest.as_bytes(),
-        media_type: header.media_type.as_ref().map(|m| m.as_str().to_owned()),
-        metadata: header
-            .metadata
-            .entries()
-            .iter()
-            .map(|(k, v)| (k.clone(), v.clone()))
-            .collect(),
-    };
-    let mut wire_bytes = postcard::to_allocvec(&wire)
-        .map_err(|_| Error::io(std::io::Error::other("header encode failed")))?;
-    let header_aad = header_aad(opaque, kid);
-    let cipher = cipher_for(&header_key);
-    let header_cipher = cipher
-        .encrypt(
-            XNonce::from_slice(&nonce),
-            Payload {
-                msg: &wire_bytes,
-                aad: &header_aad,
-            },
-        )
-        .map_err(|_| Error::IntegrityMismatch)?;
-    wire_bytes.zeroize();
-    let encoded_cipher = URL_SAFE_NO_PAD.encode(&header_cipher);
-    let header_len = u32::try_from(encoded_cipher.len()).map_err(|_| Error::TooLarge)?;
-    let chunk_bytes_u64 = u64::from(header.chunk_bytes);
-    let chunk_count = chunk_count(header.size, chunk_bytes_u64)?;
-    let chunks_overhead = chunk_count
-        .checked_mul(u64::try_from(TAG_BYTES).map_err(|_| Error::TooLarge)?)
-        .ok_or(Error::TooLarge)?;
-    let total = u64::try_from(PREFIX_LEN)
-        .ok()
-        .and_then(|v| v.checked_add(u64::from(header_len)))
-        .and_then(|v| v.checked_add(header.size))
-        .and_then(|v| v.checked_add(chunks_overhead))
-        .ok_or(Error::TooLarge)?;
-    let total_usize = usize::try_from(total).map_err(|_| Error::TooLarge)?;
-    let mut out = Vec::new();
-    out.try_reserve(total_usize).map_err(|_| Error::TooLarge)?;
-    out.extend_from_slice(&MAGIC);
-    out.push(kid);
-    out.extend_from_slice(&nonce);
-    out.extend_from_slice(&header_len.to_be_bytes());
-    out.extend_from_slice(encoded_cipher.as_bytes());
-    let chunk_box = cipher_for(&payload_key);
-    let chunk_bytes_usize = usize::try_from(header.chunk_bytes).map_err(|_| Error::TooLarge)?;
-    if chunk_bytes_usize == 0 {
-        return Err(Error::ConfigInvalid);
-    }
-    let last_index = chunk_count.saturating_sub(1);
-    for (position, chunk) in plaintext.chunks(chunk_bytes_usize).enumerate() {
-        let index = u64::try_from(position).map_err(|_| Error::TooLarge)?;
-        let chunk_nonce = chunk_nonce(&nonce, index);
-        let aad = chunk_aad(opaque, index, last_index, header.size);
-        let encrypted = chunk_box
+    traced_sync!(internal, "storage", "storage.encrypt_at_rest.encrypt", {
+        let (kid, key) = keyring.active();
+        let mut nonce = [0_u8; NONCE_BYTES];
+        getrandom::fill(&mut nonce)
+            .map_err(|_| Error::io(std::io::Error::other("entropy source unavailable")))?;
+        let header_key = Zeroizing::new(derive_header_key(key, opaque, &nonce));
+        let payload_key = Zeroizing::new(derive_payload_key(key, opaque));
+        let wire = WireHeader {
+            version: VERSION,
+            path: header.path.as_str().to_owned(),
+            size: header.size,
+            chunk_bytes: header.chunk_bytes,
+            digest: *header.digest.as_bytes(),
+            media_type: header.media_type.as_ref().map(|m| m.as_str().to_owned()),
+            metadata: header
+                .metadata
+                .entries()
+                .iter()
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect(),
+        };
+        let mut wire_bytes = postcard::to_allocvec(&wire)
+            .map_err(|_| Error::io(std::io::Error::other("header encode failed")))?;
+        let header_aad = header_aad(opaque, kid);
+        let cipher = cipher_for(&header_key);
+        let header_cipher = cipher
             .encrypt(
-                XNonce::from_slice(&chunk_nonce),
+                XNonce::from_slice(&nonce),
                 Payload {
-                    msg: chunk,
-                    aad: &aad,
+                    msg: &wire_bytes,
+                    aad: &header_aad,
                 },
             )
             .map_err(|_| Error::IntegrityMismatch)?;
-        out.extend_from_slice(&encrypted);
-    }
-    Ok(out)
+        wire_bytes.zeroize();
+        let encoded_cipher = URL_SAFE_NO_PAD.encode(&header_cipher);
+        let header_len = u32::try_from(encoded_cipher.len()).map_err(|_| Error::TooLarge)?;
+        let chunk_bytes_u64 = u64::from(header.chunk_bytes);
+        let chunk_count = chunk_count(header.size, chunk_bytes_u64)?;
+        let chunks_overhead = chunk_count
+            .checked_mul(u64::try_from(TAG_BYTES).map_err(|_| Error::TooLarge)?)
+            .ok_or(Error::TooLarge)?;
+        let total = u64::try_from(PREFIX_LEN)
+            .ok()
+            .and_then(|v| v.checked_add(u64::from(header_len)))
+            .and_then(|v| v.checked_add(header.size))
+            .and_then(|v| v.checked_add(chunks_overhead))
+            .ok_or(Error::TooLarge)?;
+        let total_usize = usize::try_from(total).map_err(|_| Error::TooLarge)?;
+        let mut out = Vec::new();
+        out.try_reserve(total_usize).map_err(|_| Error::TooLarge)?;
+        out.extend_from_slice(&MAGIC);
+        out.push(kid);
+        out.extend_from_slice(&nonce);
+        out.extend_from_slice(&header_len.to_be_bytes());
+        out.extend_from_slice(encoded_cipher.as_bytes());
+        let chunk_box = cipher_for(&payload_key);
+        let chunk_bytes_usize = usize::try_from(header.chunk_bytes).map_err(|_| Error::TooLarge)?;
+        if chunk_bytes_usize == 0 {
+            return Err(Error::ConfigInvalid);
+        }
+        let last_index = chunk_count.saturating_sub(1);
+        for (position, chunk) in plaintext.chunks(chunk_bytes_usize).enumerate() {
+            let index = u64::try_from(position).map_err(|_| Error::TooLarge)?;
+            let chunk_nonce = chunk_nonce(&nonce, index);
+            let aad = chunk_aad(opaque, index, last_index, header.size);
+            let encrypted = chunk_box
+                .encrypt(
+                    XNonce::from_slice(&chunk_nonce),
+                    Payload {
+                        msg: chunk,
+                        aad: &aad,
+                    },
+                )
+                .map_err(|_| Error::IntegrityMismatch)?;
+            out.extend_from_slice(&encrypted);
+        }
+        Ok(out)
+    })
 }
 
 /// Lê prefixo + cabeçalho do stream (que continua posicionado nos chunks).
@@ -201,10 +208,12 @@ pub(super) async fn open_from_reader(
     opaque: &ObjectPath,
     expected: ExpectedPath<'_>,
 ) -> Result<Opened, Error> {
-    let prefix_bytes = reader.read_exact(PREFIX_LEN).await?;
-    let prefix = parse_prefix(&prefix_bytes)?;
-    let cipher = reader.read_exact(prefix.cipher_len).await?;
-    decrypt_header(prefix, &cipher, config, opaque, expected)
+    traced_async!(internal, "storage", "storage.encrypt_at_rest.open", {
+        let prefix_bytes = reader.read_exact(PREFIX_LEN).await?;
+        let prefix = parse_prefix(&prefix_bytes)?;
+        let cipher = reader.read_exact(prefix.cipher_len).await?;
+        decrypt_header(prefix, &cipher, config, opaque, expected)
+    })
 }
 
 /// Abre cabeçalho usando ranges do backend (ou stream completo em fallback).
@@ -256,20 +265,28 @@ fn map_range_error(error: Error) -> Error {
 }
 
 pub(super) fn decrypt_chunk(opened: &Opened, index: u64, cipher: &[u8]) -> Result<Vec<u8>, Error> {
-    let nonce = chunk_nonce(&opened.nonce, index);
-    let total_chunks = chunk_count(opened.header.size, u64::from(opened.header.chunk_bytes))?;
-    let last_index = total_chunks.saturating_sub(1);
-    let aad = chunk_aad(&opened.opaque, index, last_index, opened.header.size);
-    let cipher_box = cipher_for(&opened.payload_key);
-    cipher_box
-        .decrypt(
-            XNonce::from_slice(&nonce),
-            Payload {
-                msg: cipher,
-                aad: &aad,
-            },
-        )
-        .map_err(|_| Error::IntegrityMismatch)
+    traced_sync!(
+        internal,
+        "storage",
+        "storage.encrypt_at_rest.decrypt_chunk",
+        {
+            let nonce = chunk_nonce(&opened.nonce, index);
+            let total_chunks =
+                chunk_count(opened.header.size, u64::from(opened.header.chunk_bytes))?;
+            let last_index = total_chunks.saturating_sub(1);
+            let aad = chunk_aad(&opened.opaque, index, last_index, opened.header.size);
+            let cipher_box = cipher_for(&opened.payload_key);
+            cipher_box
+                .decrypt(
+                    XNonce::from_slice(&nonce),
+                    Payload {
+                        msg: cipher,
+                        aad: &aad,
+                    },
+                )
+                .map_err(|_| Error::IntegrityMismatch)
+        }
+    )
 }
 
 fn parse_prefix(bytes: &[u8]) -> Result<Prefix, Error> {

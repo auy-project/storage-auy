@@ -3,11 +3,7 @@
 //! Todos os argumentos são fixos ou derivados de campos validados da receita; a entrada é
 //! sempre o nome relativo `input.bin` e as saídas usam nomes fixos internos do workspace.
 
-use sha2::{Digest, Sha256 as Sha256Hasher};
-use tokio::fs::File;
-use tokio::io::AsyncReadExt;
-
-use crate::contract::{MediaType, Sha256};
+use crate::contract::MediaType;
 use crate::digest_error::DigestError;
 use crate::digest_presentation::{AudioContainer, BuiltOutput, PlanVariant};
 use crate::digest_worker::DigestWorker;
@@ -55,6 +51,15 @@ pub(super) fn audio_output_spec(container: AudioContainer) -> AudioOutputSpec {
 
 /// Executa `ffprobe` no sandbox e devolve a duração em milissegundos.
 pub(super) async fn probe_duration(
+    worker: &DigestWorker,
+    workspace: &Workspace,
+) -> Result<u64, DigestError> {
+    commons_auy::auy_trace_result!(internal, "storage", "storage.digest.audio.probe", {
+        probe_duration_inner(worker, workspace).await
+    })
+}
+
+async fn probe_duration_inner(
     worker: &DigestWorker,
     workspace: &Workspace,
 ) -> Result<u64, DigestError> {
@@ -134,6 +139,17 @@ pub(super) async fn encode_container(
     workspace: &Workspace,
     spec: &AudioOutputSpec,
 ) -> Result<(), DigestError> {
+    commons_auy::auy_trace_result!(internal, "storage", "storage.digest.audio.encode", {
+        encode_container_inner(worker, recipe, workspace, spec).await
+    })
+}
+
+async fn encode_container_inner(
+    worker: &DigestWorker,
+    recipe: &super::AudioRecipe,
+    workspace: &Workspace,
+    spec: &AudioOutputSpec,
+) -> Result<(), DigestError> {
     if worker.config().tool("ffmpeg").is_none() {
         return Err(DigestError::UnsupportedInput);
     }
@@ -171,31 +187,6 @@ fn metadata_policy_arg(policy: super::AudioMetadataPolicy) -> &'static str {
         super::AudioMetadataPolicy::Strip => "-1",
         super::AudioMetadataPolicy::Preserve => "0",
     }
-}
-
-/// Calcula tamanho e SHA-256 do arquivo de saída sem confiar no stdout da ferramenta.
-pub(super) async fn hash_output(
-    workspace: &Workspace,
-    file_name: &str,
-) -> Result<(u64, Sha256), DigestError> {
-    let mut file = File::from_std(workspace.open_output(file_name)?);
-    let mut hasher = Sha256Hasher::new();
-    let mut buffer = vec![0_u8; 65_536];
-    let mut total = 0_u64;
-    loop {
-        let read = file.read(&mut buffer).await.map_err(DigestError::io)?;
-        if read == 0 {
-            break;
-        }
-        let Some(chunk) = buffer.get(..read) else {
-            break;
-        };
-        let len = u64::try_from(chunk.len()).map_err(|_| DigestError::LimitExceeded)?;
-        total = total.checked_add(len).ok_or(DigestError::LimitExceeded)?;
-        hasher.update(chunk);
-    }
-    let digest: [u8; 32] = hasher.finalize().into();
-    Ok((total, Sha256::from_bytes(digest)))
 }
 
 /// Monta o descritor de saída publicado pelo worker com tipo de mídia validado.

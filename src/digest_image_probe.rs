@@ -5,6 +5,7 @@ use tokio::io::AsyncReadExt;
 
 use super::ImageRecipe;
 use crate::digest_error::DigestError;
+use crate::digest_presentation::ImageSourceFormat;
 use crate::digest_worker::DigestWorker;
 use crate::digest_workspace::Workspace;
 
@@ -19,12 +20,30 @@ pub(super) enum RasterKind {
     Avif,
 }
 
+impl RasterKind {
+    pub(super) const fn source_format(self) -> ImageSourceFormat {
+        match self {
+            Self::Png => ImageSourceFormat::Png,
+            Self::Jpeg => ImageSourceFormat::Jpeg,
+            Self::WebP => ImageSourceFormat::WebP,
+            Self::Gif => ImageSourceFormat::Gif,
+            Self::Avif => ImageSourceFormat::Avif,
+        }
+    }
+}
+
 pub(super) struct SourceDims {
     pub(super) width: u32,
     pub(super) height: u32,
 }
 
 pub(super) async fn detect_raster(workspace: &Workspace) -> Result<RasterKind, DigestError> {
+    commons_auy::auy_trace_result!(internal, "storage", "storage.digest.image.detect", {
+        detect_raster_inner(workspace).await
+    })
+}
+
+async fn detect_raster_inner(workspace: &Workspace) -> Result<RasterKind, DigestError> {
     let mut file = File::from_std(workspace.open_input()?);
     let mut header = [0_u8; RASTER_HEADER_BYTES];
     let mut filled = 0_usize;
@@ -90,6 +109,17 @@ fn codec_matches(kind: RasterKind, codec: &str) -> bool {
 }
 
 pub(super) async fn probe_source(
+    worker: &DigestWorker,
+    workspace: &Workspace,
+    kind: RasterKind,
+    recipe: &ImageRecipe,
+) -> Result<SourceDims, DigestError> {
+    commons_auy::auy_trace_result!(internal, "storage", "storage.digest.image.probe", {
+        probe_source_inner(worker, workspace, kind, recipe).await
+    })
+}
+
+async fn probe_source_inner(
     worker: &DigestWorker,
     workspace: &Workspace,
     kind: RasterKind,

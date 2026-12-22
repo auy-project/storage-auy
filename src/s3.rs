@@ -43,45 +43,7 @@ pub enum S3TlsMode {
     LoopbackHttpOnly,
 }
 
-/// Credenciais explícitas fornecidas pelo root; `Debug` redigido.
-#[derive(Clone, PartialEq, Eq)]
-pub struct S3Credentials {
-    access_key: String,
-    secret_key: String,
-    session_token: Option<String>,
-}
-
-impl S3Credentials {
-    /// Constrói credenciais explícitas, sem ler ambiente.
-    ///
-    /// # Errors
-    ///
-    /// Devolve [`Error::ConfigInvalid`] para campos vazios ou controle.
-    pub fn try_new(
-        access_key: String,
-        secret_key: String,
-        session_token: Option<String>,
-    ) -> Result<Self, Error> {
-        if access_key.is_empty()
-            || secret_key.is_empty()
-            || access_key.chars().any(char::is_control)
-            || secret_key.chars().any(char::is_control)
-        {
-            return Err(Error::ConfigInvalid);
-        }
-        Ok(Self {
-            access_key,
-            secret_key,
-            session_token,
-        })
-    }
-}
-
-impl fmt::Debug for S3Credentials {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str("<redacted:s3-credentials>")
-    }
-}
+use crate::s3_credentials::S3Credentials;
 
 /// Configuração explícita do backend S3; sem `Default` e sem leitura de ambiente.
 pub struct S3Config {
@@ -138,7 +100,7 @@ impl S3Backend {
     ///
     /// Devolve configuração inválida para endpoint, bucket, prefixo, credencial ou timeout.
     pub fn connect(config: S3Config) -> Result<Self, Error> {
-        auy_trace_result!(public, "storage", "storage.s3.connect", {
+        traced_sync!(public, "storage", "storage.s3.connect", {
             validate_endpoint(&config.endpoint, config.tls_mode)?;
             validate_region(&config.region)?;
             validate_bucket(&config.bucket)?;
@@ -147,13 +109,9 @@ impl S3Backend {
             if config.timeout.as_secs() == 0 || config.timeout.as_secs() > MAX_TIMEOUT_SECONDS {
                 return Err(Error::ConfigInvalid);
             }
-            let credentials = Credentials::new(
-                config.credentials.access_key,
-                config.credentials.secret_key,
-                config.credentials.session_token,
-                None,
-                "auy-storage",
-            );
+            let (access_key, secret_key, session_token) = config.credentials.into_parts();
+            let credentials =
+                Credentials::new(access_key, secret_key, session_token, None, "auy-storage");
             let timeout_config = TimeoutConfig::builder()
                 .operation_timeout(config.timeout)
                 .build();
@@ -485,12 +443,14 @@ fn datetime_to_unix(value: Option<&DateTime>) -> Option<UnixTime> {
 }
 
 pub(crate) fn etag_from_s3(raw: Option<&str>) -> Result<Etag, Error> {
-    let text = raw
-        .filter(|value| {
-            !value.is_empty() && value.len() <= 256 && !value.chars().any(char::is_control)
-        })
-        .ok_or(Error::IntegrityMismatch)?;
-    Etag::try_new(text.to_owned().into_boxed_str()).map_err(|_| Error::IntegrityMismatch)
+    traced_sync!(internal, "storage", "storage.s3.etag", {
+        let text = raw
+            .filter(|value| {
+                !value.is_empty() && value.len() <= 256 && !value.chars().any(char::is_control)
+            })
+            .ok_or(Error::IntegrityMismatch)?;
+        Etag::try_new(text.to_owned().into_boxed_str()).map_err(|_| Error::IntegrityMismatch)
+    })
 }
 
 #[cfg(test)]

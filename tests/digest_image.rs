@@ -48,6 +48,11 @@ async fn image_preset_produces_five_widths_per_format() {
     assert_eq!(outcome.outputs.len(), 10);
     let set = image_set(&outcome);
     assert_eq!((set.source_width, set.source_height), (3_000, 2_000));
+    assert_eq!(set.source_format, storage_auy::ImageSourceFormat::Png);
+    assert_eq!(
+        set.metadata_handling,
+        storage_auy::MetadataHandling::Stripped
+    );
     assert_eq!(set.variants.len(), 10);
     assert_eq!(set.quality_reports.len(), 10);
     assert_eq!(
@@ -258,6 +263,10 @@ async fn image_strips_exif_orientation_normalized() {
         .execute(DigestJob::new(source, DigestRecipe::from(recipe(kept))))
         .await
         .expect("execute keep");
+    assert_eq!(
+        image_set(&outcome).metadata_handling,
+        storage_auy::MetadataHandling::Preserved
+    );
     let bytes = read_object(&harness.storage, &outcome.outputs[0].path).await;
     let text = String::from_utf8_lossy(&bytes);
     assert!(!text.contains("-map_metadata"));

@@ -17,7 +17,7 @@ use crate::digest_error::DigestError;
 use crate::digest_hash::Fingerprint;
 use crate::digest_presentation::{
     BuiltOutput, DigestPlan, PlanVariant, PresentationMetadata, RecipeExecution, TableFormat,
-    TableSet, TableSheet, TableVariant, ValidationReport,
+    TableSet, TableSheet, TableSourceFormat, TableVariant, ValidationReport,
 };
 use crate::digest_recipe::RecipeDescriptor;
 use crate::digest_worker::DigestWorker;
@@ -70,6 +70,12 @@ struct RawSheet {
 }
 
 pub(crate) fn descriptor(recipe: &SpreadsheetRecipe) -> RecipeDescriptor {
+    commons_auy::auy_trace!(internal, "storage", "storage.digest.sheets.descriptor", {
+        descriptor_inner(recipe)
+    })
+}
+
+fn descriptor_inner(recipe: &SpreadsheetRecipe) -> RecipeDescriptor {
     let mut fp = Fingerprint::new("storage.digest.recipe.sheets.v1");
     match &recipe.sheets {
         None => fp.write_str("all"),
@@ -110,6 +116,15 @@ pub(crate) fn plan_variants(
     recipe: &SpreadsheetRecipe,
     limits: &DigestLimits,
 ) -> Result<Vec<PlanVariant>, DigestError> {
+    commons_auy::auy_trace_result!(internal, "storage", "storage.digest.sheets.plan", {
+        plan_variants_inner(recipe, limits)
+    })
+}
+
+fn plan_variants_inner(
+    recipe: &SpreadsheetRecipe,
+    limits: &DigestLimits,
+) -> Result<Vec<PlanVariant>, DigestError> {
     validate_recipe(recipe)?;
     if let Some(sheets) = &recipe.sheets {
         let total = sheets
@@ -146,10 +161,24 @@ pub(crate) fn execute(
     _plan: &DigestPlan,
     workspace: &Workspace,
 ) -> Result<RecipeExecution, DigestError> {
+    commons_auy::auy_trace_result!(internal, "storage", "storage.digest.sheets.execute", {
+        execute_inner(worker, recipe, workspace)
+    })
+}
+
+fn execute_inner(
+    worker: &DigestWorker,
+    recipe: &SpreadsheetRecipe,
+    workspace: &Workspace,
+) -> Result<RecipeExecution, DigestError> {
     validate_recipe(recipe)?;
     let max_input = worker.config().limits().max_input_bytes();
     let bytes = workspace.read_input_limited(max_input)?;
     let kind = zip::classify(&bytes)?;
+    let source_format = match kind {
+        zip::Kind::Xlsx => TableSourceFormat::Xlsx,
+        zip::Kind::Ods => TableSourceFormat::Ods,
+    };
     let sheets = match kind {
         zip::Kind::Xlsx => {
             let reader =
@@ -188,6 +217,7 @@ pub(crate) fn execute(
         });
     }
     let presentation = PresentationMetadata::Table(TableSet {
+        source_format,
         language: recipe.language.clone(),
         sheets: sheet_meta,
     });

@@ -66,7 +66,7 @@ impl StorageLimits {
     ///
     /// Devolve [`Error::ConfigInvalid`] para zero, teto acima do canônico ou campo invertido.
     pub fn new(config: StorageLimitsInput) -> Result<Self, Error> {
-        auy_trace_result!(public, "storage", "storage.limits.new", {
+        traced_sync!(public, "storage", "storage.limits.new", {
             validate_limits(&config)?;
             Ok(Self {
                 max_object_size: config.max_object_size,
@@ -219,7 +219,9 @@ impl PublicBaseUrl {
     ///
     /// Devolve [`Error::ConfigInvalid`] para esquema, host, path ou tamanho inválido.
     pub fn parse(raw: &str) -> Result<Self, Error> {
-        validate_public_base(raw)
+        auy_trace_result!(public, "storage", "storage.public_base_url.parse", {
+            validate_public_base(raw)
+        })
     }
 
     /// Texto canônico da base, sempre terminado em `/`.
@@ -328,7 +330,7 @@ impl UrlPolicy {
     ///
     /// Devolve [`Error::ConfigInvalid`] se algum TTL exceder `max_ttl` ou o teto do contrato.
     pub fn new(parts: UrlPolicyParts) -> Result<Self, Error> {
-        auy_trace_result!(internal, "storage", "storage.urls.policy_validate", {
+        traced_sync!(internal, "storage", "storage.urls.policy_validate", {
             if parts.upload_ttl.seconds() > parts.max_ttl.seconds()
                 || parts.download_ttl.seconds() > parts.max_ttl.seconds()
                 || parts.max_ttl.seconds() > Ttl::MAX_SECONDS

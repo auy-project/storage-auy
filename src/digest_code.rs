@@ -117,6 +117,12 @@ impl CodeRecipe {
 
 /// Metadados determinísticos da receita de código.
 pub(crate) fn descriptor(recipe: &CodeRecipe) -> RecipeDescriptor {
+    commons_auy::auy_trace!(internal, "storage", "storage.digest.code.descriptor", {
+        descriptor_inner(recipe)
+    })
+}
+
+fn descriptor_inner(recipe: &CodeRecipe) -> RecipeDescriptor {
     let mut fp = Fingerprint::new("storage.digest.recipe.code.v1");
     fp.write_u32(u32::from(recipe.title.is_some()));
     if let Some(title) = &recipe.title {
@@ -145,6 +151,15 @@ pub(crate) fn plan_variants(
     recipe: &CodeRecipe,
     limits: &DigestLimits,
 ) -> Result<Vec<PlanVariant>, DigestError> {
+    commons_auy::auy_trace_result!(internal, "storage", "storage.digest.code.plan", {
+        plan_variants_inner(recipe, limits)
+    })
+}
+
+fn plan_variants_inner(
+    recipe: &CodeRecipe,
+    limits: &DigestLimits,
+) -> Result<Vec<PlanVariant>, DigestError> {
     recipe.validate()?;
     if limits.max_outputs() < 1 {
         return Err(DigestError::LimitExceeded);
@@ -167,6 +182,16 @@ pub(crate) fn execute(
     worker: &DigestWorker,
     recipe: &CodeRecipe,
     _plan: &DigestPlan,
+    workspace: &Workspace,
+) -> Result<RecipeExecution, DigestError> {
+    commons_auy::auy_trace_result!(internal, "storage", "storage.digest.code.execute", {
+        execute_inner(worker, recipe, workspace)
+    })
+}
+
+fn execute_inner(
+    worker: &DigestWorker,
+    recipe: &CodeRecipe,
     workspace: &Workspace,
 ) -> Result<RecipeExecution, DigestError> {
     let language = recipe.validate()?;

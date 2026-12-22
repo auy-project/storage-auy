@@ -221,9 +221,10 @@ fn valid_token(raw: &str, max: usize) -> bool {
 mod sets;
 pub use sets::{
     ArchiveEntry, ArchiveEntryStatus, ArchiveSet, AudioContainer, AudioSet, AudioVariant,
-    CaptionFormat, CodeSet, CopySet, DocumentFormat, DocumentSet, ImageFormat, ImageSet,
-    ImageVariant, MediaTrack, PasswordExportSet, QualityMetric, QualityReport, TableFormat,
-    TableSet, TableSheet, TableVariant, TrackKind, VideoContainer, VideoSet, VideoVariant,
+    CaptionFormat, CodeSet, CopySet, DocumentFormat, DocumentSet, DocumentSourceFormat,
+    ImageFormat, ImageSet, ImageSourceFormat, ImageVariant, MediaTrack, MetadataHandling,
+    PasswordExportSet, QualityMetric, QualityReport, TableFormat, TableSet, TableSheet,
+    TableSourceFormat, TableVariant, TrackKind, VideoContainer, VideoSet, VideoVariant,
 };
 
 /// Metadados de apresentação; nunca contém HTML nem decisão de página.

@@ -17,6 +17,19 @@ pub(super) fn list_stream<'a>(
     config: &'a EncryptedConfig,
     query: BackendList,
 ) -> ListStream<'a> {
+    commons_auy::auy_trace!(
+        internal,
+        "storage",
+        "storage.encrypt_at_rest.list_stream",
+        { list_stream_inner(inner, config, query) }
+    )
+}
+
+fn list_stream_inner<'a>(
+    inner: &'a dyn StorageBackend,
+    config: &'a EncryptedConfig,
+    query: BackendList,
+) -> ListStream<'a> {
     let limit = usize::from(query.limit.get());
     Box::pin(EncryptedList {
         inner,
@@ -99,6 +112,21 @@ fn matches_prefix(path: &ObjectPath, prefix: &ObjectPath) -> bool {
 }
 
 async fn decode_entry<'a>(
+    inner: &'a dyn StorageBackend,
+    config: &'a EncryptedConfig,
+    key: BackendKey,
+    physical: ObjectPath,
+    last_modified: Option<UnixTime>,
+) -> Result<ObjectInfo, Error> {
+    commons_auy::auy_trace_result!(
+        internal,
+        "storage",
+        "storage.encrypt_at_rest.list_decode",
+        { decode_entry_inner(inner, config, key, physical, last_modified).await }
+    )
+}
+
+async fn decode_entry_inner<'a>(
     inner: &'a dyn StorageBackend,
     config: &'a EncryptedConfig,
     key: BackendKey,

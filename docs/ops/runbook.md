@@ -37,7 +37,7 @@ redação, `Capabilities` honestas e testes de contraexemplo.
   storage. Em falha de bucket/permissão, pare uploads e verifique política do bucket fora do
   adapter.
 - **Publicação/artefato:** liberação exige `./tools/verify.sh` verde 2×, `cargo package --locked`,
-  `cargo publish --dry-run --locked`, revisão humana, tag `v0.2.0` e `cargo publish --locked` com
+  `cargo publish --dry-run --locked`, revisão humana, tag `v0.3.0` e `cargo publish --locked` com
   token do ambiente de release. Rollback de pacote usa versão anterior do crates.io e tag assinada
   anterior, nunca sobrescrita de tag. `.cargo/config.toml` impõe `min-publish-age = "7 days"` no
   crates.io; o `pkg.dry_run` local usa `CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow` só para

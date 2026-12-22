@@ -3,6 +3,29 @@
 All notable changes to this project are documented here. Format follows Keep a Changelog and
 Semantic Versioning.
 
+## [0.3.0] - 2026-12-22
+
+### Adicionado
+
+- Metadados puros de apresentação por tipo (ADR 0019), sem expor metadados crus/PII:
+  - `MetadataHandling` (`stripped`/`best_effort`/`preserved`/`not_controlled`),
+    `ImageSourceFormat`, `TableSourceFormat` e `DocumentSourceFormat`, todos `#[non_exhaustive]`
+    com `as_str`.
+  - `ImageSet.source_format`/`metadata_handling`; `AudioSet`/`VideoSet.metadata_handling`;
+    `TableSet.source_format`; `DocumentSet.source_format`/`pdf_profile`/`metadata_handling`.
+- Global documentado (`docs/design/05`, `docs/design/12`, `USAGE.md`) e finalizado em `_fire2`.
+- Instrumentação completa (ADR 0020): variantes internas `traced_sync!`/`traced_async!`/
+  `traced_value_sync!` garantem evento `exit` com `outcome=err` em corpos com `?`/`return`;
+  `required_ops` cobre 189 operações; testes de observabilidade, timing determinístico, custo
+  zero, redação e fronteira; benchmarks `overhead`/`profile_ops` e evidência em
+  `docs/evidence/overhead.md` (metas de ≤3% com `DEBUG` ativo não atingidas e registradas).
+
+### Alterado
+
+- Todo derivado continua em quarentena; PDF declara `metadata_handling = not_controlled` e expõe
+  apenas título/idioma/perfil; conversão externa com remoção pedida declara `best_effort`.
+- Versão do workspace elevada para `0.3.0`; SKILL, llms, llms-full, MODULE e README sincronizados.
+
 ## [0.2.0] - 2026-12-22
 
 ### Adicionado

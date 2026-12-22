@@ -3,7 +3,7 @@
 use std::fmt;
 use std::sync::Arc;
 
-use commons_auy::{auy_trace, auy_trace_result};
+use commons_auy::auy_trace;
 
 use crate::contract::{
     Error, MediaType, Metadata, ObjectPath, ObjectState, Sha256, StorageLimits, Ttl, UnixTime,
@@ -240,7 +240,7 @@ impl StorageUrls {
     ///
     /// Devolve configuração/limite/relógio/codec inválido ou token acima do teto.
     pub fn upload_url(&self, path: ObjectPath, opts: UploadOptions) -> Result<UploadUrl, Error> {
-        auy_trace_result!(public, "storage", "storage.urls.upload_url", {
+        traced_sync!(public, "storage", "storage.urls.upload_url", {
             let limits = self.storage.limits();
             limits.validate_path(&path)?;
             let max_size = effective_max_size(limits, opts.max_size)?;
@@ -280,7 +280,7 @@ impl StorageUrls {
     ///
     /// Devolve `NotFound` para ausência/quarentena, ou erro de relógio/codec.
     pub async fn download_url(&self, path: &ObjectPath) -> Result<DownloadUrl, Error> {
-        auy_trace_result!(public, "storage", "storage.urls.download_url", {
+        traced_async!(public, "storage", "storage.urls.download_url", {
             let info = self.storage.head(path).await?;
             if info.state != ObjectState::Ready {
                 return Err(Error::NotFound);
@@ -314,7 +314,7 @@ impl StorageUrls {
     ///
     /// Devolve token inválido/expirado, operação errada ou claims fora dos limites.
     pub fn verify_upload(&self, token: &str) -> Result<UploadClaims, Error> {
-        auy_trace_result!(public, "storage", "storage.urls.verify_upload", {
+        traced_sync!(public, "storage", "storage.urls.verify_upload", {
             let claims = self.open_checked(token)?;
             if claims.op != TokenOp::Put {
                 return Err(Error::WrongOperation);
@@ -358,7 +358,7 @@ impl StorageUrls {
     ///
     /// Devolve token inválido/expirado, operação errada ou claims inconsistentes.
     pub fn verify_download(&self, token: &str) -> Result<DownloadClaims, Error> {
-        auy_trace_result!(public, "storage", "storage.urls.verify_download", {
+        traced_sync!(public, "storage", "storage.urls.verify_download", {
             let claims = self.open_checked(token)?;
             if claims.op != TokenOp::Read {
                 return Err(Error::WrongOperation);

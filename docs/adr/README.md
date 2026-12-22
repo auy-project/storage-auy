@@ -21,3 +21,5 @@
 | [0016](0016-precondicao-ausencia-e-limites-servico.md) | Precondição de ausência explícita no port e aplicação dos limites de serviço | aceita |
 | [0017](0017-contagem-pdf-tolerante-e-falha-fechada.md) | Contagem de páginas PDF tolerante compartilhada e `max_pages` fail-closed | aceita |
 | [0018](0018-promocao-idempotente-de-derivados.md) | `DigestWorker::promote_outputs` idempotente com reconferência de ETag/tamanho/digest | aceita |
+| [0019](0019-metadados-de-apresentacao-por-tipo.md) | Metadados de apresentação por tipo: formato de origem, política de metadados e perfil PDF | aceita |
+| [0020](0020-trace-com-saida-garantida-e-cobertura-total.md) | Trace com saída garantida em `?`/`return`, `required_ops` completo (189 ops), testes de captura/timing/custo/redação/fronteira e bench de overhead | aceita |

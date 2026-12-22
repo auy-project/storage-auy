@@ -60,7 +60,7 @@ impl DiskBackend {
     ///
     /// Devolve configuração inválida, symlink/escape ou falha de I/O.
     pub fn open(config: DiskConfig) -> Result<Self, Error> {
-        auy_trace_result!(public, "storage", "storage.disk.open", {
+        traced_sync!(public, "storage", "storage.disk.open", {
             if !config.root.is_absolute()
                 || !config.lock_dir.is_absolute()
                 || config.buffer_bytes == 0
@@ -102,7 +102,7 @@ impl StorageBackend for DiskBackend {
     fn get(&self, key: BackendKey, range: Option<ByteRange>) -> BoxFuture<'_, BackendGet<'_>> {
         let inner = Arc::clone(&self.inner);
         Box::pin(async move {
-            auy_trace_result!(internal, "storage", "storage.disk.get", {
+            traced_sync!(internal, "storage", "storage.disk.get", {
                 let (info, stream) = get_inner(&inner, &key, range)?;
                 Ok((info, stream))
             })

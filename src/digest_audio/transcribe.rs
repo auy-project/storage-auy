@@ -5,6 +5,7 @@
 //! de mídia. Texto do provider é dado não confiável: é limitado, tem controles removidos e
 //! caracteres ativos escapados antes de virar `WebVTT`/`SRT`/texto/`Markdown`.
 
+use commons_auy::auy_trace_result;
 use zeroize::Zeroize;
 
 use crate::digest_error::DigestError;
@@ -67,30 +68,39 @@ impl TranscriptionConfig {
         label: &str,
         max_chars: u32,
     ) -> Result<Self, DigestError> {
-        let config = Self {
-            policy,
-            provider,
-            language: language.into(),
-            label: label.into(),
-            max_chars,
-        };
-        config.validate()?;
-        Ok(config)
+        traced_sync!(public, "storage", "storage.digest.transcription.config", {
+            let config = Self {
+                policy,
+                provider,
+                language: language.into(),
+                label: label.into(),
+                max_chars,
+            };
+            config.validate()?;
+            Ok(config)
+        })
     }
 
     pub(super) fn validate(&self) -> Result<(), DigestError> {
-        let role = match &self.provider {
-            TranscriptionProvider::Command { role } => role,
-        };
-        let valid = valid_language(&self.language)
-            && valid_label(&self.label)
-            && valid_role(role)
-            && (1..=MAX_TRANSCRIPT_CHARS).contains(&self.max_chars);
-        if valid {
-            Ok(())
-        } else {
-            Err(DigestError::ConfigInvalid)
-        }
+        auy_trace_result!(
+            internal,
+            "storage",
+            "storage.digest.transcription.validate",
+            {
+                let role = match &self.provider {
+                    TranscriptionProvider::Command { role } => role,
+                };
+                let valid = valid_language(&self.language)
+                    && valid_label(&self.label)
+                    && valid_role(role)
+                    && (1..=MAX_TRANSCRIPT_CHARS).contains(&self.max_chars);
+                if valid {
+                    Ok(())
+                } else {
+                    Err(DigestError::ConfigInvalid)
+                }
+            }
+        )
     }
 
     pub(super) fn fingerprint(&self, fp: &mut Fingerprint) {
@@ -121,36 +131,38 @@ pub(super) async fn run(
     duration_ms: u64,
     workspace: &Workspace,
 ) -> Result<Vec<TranscriptFile>, DigestError> {
-    config.validate()?;
-    let role = match &config.provider {
-        TranscriptionProvider::Command { role } => role,
-    };
-    if worker.config().tool(role).is_none() {
-        return Err(DigestError::TranscriptionFailed);
-    }
-    let language: &str = &config.language;
-    let args = ["--input", "input.bin", "--language", language];
-    let mut output = worker
-        .run_tool(workspace, role, &args)
-        .await
-        .map_err(map_provider_error)?;
-    if output.truncated {
-        return Err(DigestError::TranscriptionFailed);
-    }
-    let cues: Vec<Cue> = {
-        let raw =
-            std::str::from_utf8(&output.stdout).map_err(|_| DigestError::TranscriptionFailed)?;
-        parse_cues(raw, duration_ms, config.max_chars)?
-    };
-    output.stdout.zeroize();
-    let mut files = Vec::with_capacity(formats.len());
-    for format in formats {
-        files.push(TranscriptFile {
-            format: *format,
-            bytes: render(*format, &cues).into_bytes(),
-        });
-    }
-    Ok(files)
+    traced_async!(internal, "storage", "storage.digest.transcribe", {
+        config.validate()?;
+        let role = match &config.provider {
+            TranscriptionProvider::Command { role } => role,
+        };
+        if worker.config().tool(role).is_none() {
+            return Err(DigestError::TranscriptionFailed);
+        }
+        let language: &str = &config.language;
+        let args = ["--input", "input.bin", "--language", language];
+        let mut output = worker
+            .run_tool(workspace, role, &args)
+            .await
+            .map_err(map_provider_error)?;
+        if output.truncated {
+            return Err(DigestError::TranscriptionFailed);
+        }
+        let cues: Vec<Cue> = {
+            let raw = std::str::from_utf8(&output.stdout)
+                .map_err(|_| DigestError::TranscriptionFailed)?;
+            parse_cues(raw, duration_ms, config.max_chars)?
+        };
+        output.stdout.zeroize();
+        let mut files = Vec::with_capacity(formats.len());
+        for format in formats {
+            files.push(TranscriptFile {
+                format: *format,
+                bytes: render(*format, &cues).into_bytes(),
+            });
+        }
+        Ok(files)
+    })
 }
 
 fn map_provider_error(error: DigestError) -> DigestError {

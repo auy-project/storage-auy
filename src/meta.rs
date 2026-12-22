@@ -3,8 +3,6 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use commons_auy::auy_trace_result;
-
 use crate::error::Error;
 use crate::path::ObjectPath;
 
@@ -28,10 +26,12 @@ impl Etag {
     ///
     /// Devolve [`Error::ConfigInvalid`] para valor vazio, longo demais ou com controle.
     pub fn try_new(raw: Box<str>) -> Result<Self, Error> {
-        if raw.is_empty() || raw.len() > 256 || raw.chars().any(char::is_control) {
-            return Err(Error::ConfigInvalid);
-        }
-        Ok(Self(raw))
+        traced_sync!(public, "storage", "storage.etag.try_new", {
+            if raw.is_empty() || raw.len() > 256 || raw.chars().any(char::is_control) {
+                return Err(Error::ConfigInvalid);
+            }
+            Ok(Self(raw))
+        })
     }
 
     /// Texto opaco do ETag.
@@ -64,10 +64,12 @@ impl Sha256 {
     ///
     /// Devolve [`Error::ConfigInvalid`] para tamanho ou dígito inválido.
     pub fn parse_hex(raw: &str) -> Result<Self, Error> {
-        if raw.len() != 64 {
-            return Err(Error::ConfigInvalid);
-        }
-        decode_hex(raw).map(Self).ok_or(Error::ConfigInvalid)
+        traced_sync!(public, "storage", "storage.sha256.parse_hex", {
+            if raw.len() != 64 {
+                return Err(Error::ConfigInvalid);
+            }
+            decode_hex(raw).map(Self).ok_or(Error::ConfigInvalid)
+        })
     }
 
     /// Bytes binários do digest.
@@ -132,7 +134,7 @@ impl MediaType {
     ///
     /// Devolve [`Error::ConfigInvalid`] para sintaxe inválida ou tamanho excessivo.
     pub fn try_new(raw: &str) -> Result<Self, Error> {
-        auy_trace_result!(public, "storage", "storage.media_type.try_new", {
+        traced_sync!(public, "storage", "storage.media_type.try_new", {
             validate_media_type(raw)?;
             Ok(Self(raw.into()))
         })
@@ -202,8 +204,10 @@ impl Metadata {
     ///
     /// Devolve [`Error::ConfigInvalid`] para chave/valor inválido ou excesso de tamanho.
     pub fn try_new(map: BTreeMap<String, String>) -> Result<Self, Error> {
-        validate_metadata(&map)?;
-        Ok(Self(map))
+        traced_sync!(public, "storage", "storage.metadata.try_new", {
+            validate_metadata(&map)?;
+            Ok(Self(map))
+        })
     }
 
     /// Metadata vazia, forma explícita para campos obrigatórios.
@@ -238,7 +242,7 @@ impl Metadata {
 }
 
 fn validate_metadata(map: &BTreeMap<String, String>) -> Result<(), Error> {
-    auy_trace_result!(internal, "storage", "storage.metadata.validate", {
+    traced_sync!(internal, "storage", "storage.metadata.validate", {
         if map.len() > MAX_METADATA_ENTRIES {
             return Err(Error::ConfigInvalid);
         }

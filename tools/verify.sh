@@ -38,6 +38,8 @@ run_gate test.ui.min cargo test --no-default-features --locked --test ui
 run_gate test.ui_digest.all cargo test --all-features --locked --test ui_digest
 run_gate obs.instrument.self_test bash tools/check_instrumentation.sh --self-test
 run_gate obs.instrument.coverage bash tools/check_instrumentation.sh
+run_gate obs.capture cargo test --locked --all-features --test observability --test telemetry_timing \
+  --test telemetry_zero_cost --test telemetry_redaction --test telemetry_boundary
 
 # Matriz de 16 features por loop explícito (não depende de cargo-hack):
 for feature in memory links disk s3 digest digest-image digest-audio digest-ai-transcribe \
@@ -62,7 +64,6 @@ not_run evidence.s3_rustfs 'serviço RustFS não disponível neste ambiente; evi
 not_run api.public 'cargo-public-api ausente; relatório manual em docs/ref'
 not_run api.semver 'cargo-semver-checks ausente; sem baseline publicado'
 not_run maia.verify 'CLI MAIA repo/auy ausente neste ambiente'
-not_run obs.capture 'captura de spans/benchmark de overhead (etapa 7)'
 not_run evidence.stage5.external 'validador PDF/UA real (verapdf), provedor de transcrição real e revisão manual de navegador/AT não executados neste ambiente; evidências por fatia em docs/evidence'
 
 failed=0

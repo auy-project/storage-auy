@@ -59,6 +59,17 @@ impl<'a> ToolRunner<'a> {
         role: &str,
         args: &[&str],
     ) -> Result<ToolOutput, DigestError> {
+        commons_auy::auy_trace_result!(internal, "storage", "storage.digest.runner.run", {
+            self.run_inner(workspace, role, args).await
+        })
+    }
+
+    async fn run_inner(
+        &self,
+        workspace: &Workspace,
+        role: &str,
+        args: &[&str],
+    ) -> Result<ToolOutput, DigestError> {
         validate_args(args)?;
         let tool = self.config.tool(role).ok_or(DigestError::ConfigInvalid)?;
         verify_wrapper(self.config.sandbox()).await?;
@@ -69,6 +80,19 @@ impl<'a> ToolRunner<'a> {
     }
 
     async fn verify_version(
+        &self,
+        workspace: &Workspace,
+        tool: &ToolConfig,
+    ) -> Result<(), DigestError> {
+        commons_auy::auy_trace_result!(
+            internal,
+            "storage",
+            "storage.digest.runner.verify_version",
+            { self.verify_version_inner(workspace, tool).await }
+        )
+    }
+
+    async fn verify_version_inner(
         &self,
         workspace: &Workspace,
         tool: &ToolConfig,
@@ -96,6 +120,19 @@ impl<'a> ToolRunner<'a> {
     }
 
     async fn run_sandboxed(
+        &self,
+        workspace: &Workspace,
+        program: &Path,
+        args: &[&str],
+        timeout: std::time::Duration,
+    ) -> Result<ToolOutput, DigestError> {
+        commons_auy::auy_trace_result!(internal, "storage", "storage.digest.runner.sandbox", {
+            self.run_sandboxed_inner(workspace, program, args, timeout)
+                .await
+        })
+    }
+
+    async fn run_sandboxed_inner(
         &self,
         workspace: &Workspace,
         program: &Path,
@@ -222,6 +259,15 @@ async fn read_capped<R: AsyncRead + Unpin>(
 }
 
 fn validate_args(args: &[&str]) -> Result<(), DigestError> {
+    commons_auy::auy_trace_result!(
+        internal,
+        "storage",
+        "storage.digest.runner.validate_args",
+        { validate_args_inner(args) }
+    )
+}
+
+fn validate_args_inner(args: &[&str]) -> Result<(), DigestError> {
     if args.len() > MAX_ARGS {
         return Err(DigestError::ConfigInvalid);
     }
@@ -310,6 +356,15 @@ fn push_bind(command: &mut Command, flag: &str, path: &Path) {
 }
 
 async fn verify_wrapper(sandbox: &SandboxConfig) -> Result<(), DigestError> {
+    commons_auy::auy_trace_result!(
+        internal,
+        "storage",
+        "storage.digest.runner.verify_wrapper",
+        { verify_wrapper_inner(sandbox).await }
+    )
+}
+
+async fn verify_wrapper_inner(sandbox: &SandboxConfig) -> Result<(), DigestError> {
     let digest = hash_binary(sandbox.wrapper(), true).await?;
     if &digest == sandbox.wrapper_sha256() {
         Ok(())
@@ -319,6 +374,12 @@ async fn verify_wrapper(sandbox: &SandboxConfig) -> Result<(), DigestError> {
 }
 
 async fn verify_tool(tool: &ToolConfig) -> Result<(), DigestError> {
+    commons_auy::auy_trace_result!(internal, "storage", "storage.digest.runner.verify_tool", {
+        verify_tool_inner(tool).await
+    })
+}
+
+async fn verify_tool_inner(tool: &ToolConfig) -> Result<(), DigestError> {
     let digest = hash_binary(tool.program(), false).await?;
     if &digest == tool.sha256() {
         Ok(())
@@ -328,6 +389,12 @@ async fn verify_tool(tool: &ToolConfig) -> Result<(), DigestError> {
 }
 
 async fn hash_binary(path: &Path, wrapper: bool) -> Result<Sha256, DigestError> {
+    commons_auy::auy_trace_result!(internal, "storage", "storage.digest.runner.hash_binary", {
+        hash_binary_inner(path, wrapper).await
+    })
+}
+
+async fn hash_binary_inner(path: &Path, wrapper: bool) -> Result<Sha256, DigestError> {
     let mut file = tokio::fs::File::open(path).await.map_err(|_| {
         if wrapper {
             DigestError::SandboxUnavailable

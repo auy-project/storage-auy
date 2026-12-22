@@ -2,6 +2,7 @@
 
 use std::fmt;
 
+use commons_auy::auy_trace_result;
 use zeroize::Zeroize;
 
 use crate::contract::Error;
@@ -37,13 +38,15 @@ impl EncryptedKeyring {
     ///
     /// Devolve [`Error::ConfigInvalid`] para `kid == 0`.
     pub fn new(active_kid: u8, active: [u8; 32]) -> Result<Self, Error> {
-        if active_kid == 0 {
-            return Err(Error::ConfigInvalid);
-        }
-        Ok(Self {
-            active_kid,
-            active: Secret(active),
-            previous: Vec::new(),
+        traced_sync!(public, "storage", "storage.encrypt_at_rest.keyring.new", {
+            if active_kid == 0 {
+                return Err(Error::ConfigInvalid);
+            }
+            Ok(Self {
+                active_kid,
+                active: Secret(active),
+                previous: Vec::new(),
+            })
         })
     }
 
@@ -53,15 +56,22 @@ impl EncryptedKeyring {
     ///
     /// Devolve [`Error::ConfigInvalid`] para `kid` zero, repetido ou quinta chave.
     pub fn with_previous(mut self, kid: u8, key: [u8; 32]) -> Result<Self, Error> {
-        if kid == 0
-            || kid == self.active_kid
-            || self.previous.len() >= 4
-            || self.previous.iter().any(|(known, _)| *known == kid)
-        {
-            return Err(Error::ConfigInvalid);
-        }
-        self.previous.push((kid, Secret(key)));
-        Ok(self)
+        traced_sync!(
+            public,
+            "storage",
+            "storage.encrypt_at_rest.keyring.with_previous",
+            {
+                if kid == 0
+                    || kid == self.active_kid
+                    || self.previous.len() >= 4
+                    || self.previous.iter().any(|(known, _)| *known == kid)
+                {
+                    return Err(Error::ConfigInvalid);
+                }
+                self.previous.push((kid, Secret(key)));
+                Ok(self)
+            }
+        )
     }
 
     /// `kid` da chave ativa.
@@ -140,27 +150,34 @@ impl EncryptedConfig {
     /// Devolve [`Error::ConfigInvalid`] para namespace vazio/controle, chunk fora da faixa
     /// ou `max_object_size == 0`.
     pub fn new(mut input: EncryptedConfigInput) -> Result<Self, Error> {
-        if let Err(error) =
-            validate_parts(input.chunk_bytes, input.max_object_size, &input.namespace)
-        {
+        traced_sync!(public, "storage", "storage.encrypt_at_rest.config.new", {
+            if let Err(error) =
+                validate_parts(input.chunk_bytes, input.max_object_size, &input.namespace)
+            {
+                input.layout_key.zeroize();
+                return Err(error);
+            }
+            let layout_key = input.layout_key;
             input.layout_key.zeroize();
-            return Err(error);
-        }
-        let layout_key = input.layout_key;
-        input.layout_key.zeroize();
-        let config = Self {
-            keyring: input.keyring,
-            layout_key,
-            namespace: input.namespace,
-            chunk_bytes: input.chunk_bytes,
-            max_object_size: input.max_object_size,
-        };
-        config.validate()?;
-        Ok(config)
+            let config = Self {
+                keyring: input.keyring,
+                layout_key,
+                namespace: input.namespace,
+                chunk_bytes: input.chunk_bytes,
+                max_object_size: input.max_object_size,
+            };
+            config.validate()?;
+            Ok(config)
+        })
     }
 
     pub(super) fn validate(&self) -> Result<(), Error> {
-        validate_parts(self.chunk_bytes, self.max_object_size, &self.namespace)
+        auy_trace_result!(
+            internal,
+            "storage",
+            "storage.encrypt_at_rest.config.validate",
+            { validate_parts(self.chunk_bytes, self.max_object_size, &self.namespace) }
+        )
     }
 }
 

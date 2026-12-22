@@ -50,7 +50,7 @@ impl fmt::Display for ObjectPath {
 }
 
 fn validate_path(raw: &str) -> Result<ObjectPath, Error> {
-    auy_trace_result!(internal, "storage", "storage.object_path.validate", {
+    traced_sync!(internal, "storage", "storage.object_path.validate", {
         if raw.is_empty() || raw.len() > MAX_PATH_BYTES {
             return Err(Error::InvalidPath);
         }

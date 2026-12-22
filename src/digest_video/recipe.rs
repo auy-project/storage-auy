@@ -126,23 +126,25 @@ impl VideoRecipe {
         poster_max_pixels: u64,
         subtitles: SubtitlePolicy,
     ) -> Result<Self, DigestError> {
-        let recipe = Self {
-            profiles: profiles.to_vec(),
-            max_width,
-            max_height,
-            crf,
-            audio_bitrate_kbps,
-            max_duration_ms,
-            max_frames,
-            max_pixels,
-            max_bytes,
-            strip_metadata,
-            poster,
-            poster_max_pixels,
-            subtitles,
-        };
-        validate_recipe(&recipe)?;
-        Ok(recipe)
+        traced_sync!(public, "storage", "storage.digest.video.recipe", {
+            let recipe = Self {
+                profiles: profiles.to_vec(),
+                max_width,
+                max_height,
+                crf,
+                audio_bitrate_kbps,
+                max_duration_ms,
+                max_frames,
+                max_pixels,
+                max_bytes,
+                strip_metadata,
+                poster,
+                poster_max_pixels,
+                subtitles,
+            };
+            validate_recipe(&recipe)?;
+            Ok(recipe)
+        })
     }
 
     /// Política explícita sem legendas nem transcrição.
@@ -293,6 +295,15 @@ impl VideoRecipe {
 }
 
 pub(super) fn validate_recipe(recipe: &VideoRecipe) -> Result<(), DigestError> {
+    commons_auy::auy_trace_result!(
+        internal,
+        "storage",
+        "storage.digest.video.validate_recipe",
+        { validate_recipe_inner(recipe) }
+    )
+}
+
+fn validate_recipe_inner(recipe: &VideoRecipe) -> Result<(), DigestError> {
     if recipe.profiles.is_empty() {
         return Err(DigestError::ConfigInvalid);
     }
@@ -350,6 +361,12 @@ fn validate_subtitles(policy: &SubtitlePolicy) -> Result<(), DigestError> {
 }
 
 pub(crate) fn descriptor(recipe: &VideoRecipe) -> RecipeDescriptor {
+    commons_auy::auy_trace!(internal, "storage", "storage.digest.video.descriptor", {
+        descriptor_inner(recipe)
+    })
+}
+
+fn descriptor_inner(recipe: &VideoRecipe) -> RecipeDescriptor {
     let mut fp = Fingerprint::new("storage.digest.recipe.video.v1");
     fp.write_u32(u32::try_from(recipe.profiles.len()).unwrap_or(u32::MAX));
     for profile in &recipe.profiles {
@@ -392,6 +409,15 @@ pub(crate) fn descriptor(recipe: &VideoRecipe) -> RecipeDescriptor {
 }
 
 pub(crate) fn plan_variants(
+    recipe: &VideoRecipe,
+    limits: &DigestLimits,
+) -> Result<Vec<PlanVariant>, DigestError> {
+    commons_auy::auy_trace_result!(internal, "storage", "storage.digest.video.plan", {
+        plan_variants_inner(recipe, limits)
+    })
+}
+
+fn plan_variants_inner(
     recipe: &VideoRecipe,
     limits: &DigestLimits,
 ) -> Result<Vec<PlanVariant>, DigestError> {

@@ -223,6 +223,12 @@ impl ToolTarget {
 }
 
 pub(crate) fn descriptor(recipe: &DocumentRecipe) -> RecipeDescriptor {
+    commons_auy::auy_trace!(internal, "storage", "storage.digest.docs.descriptor", {
+        descriptor_inner(recipe)
+    })
+}
+
+fn descriptor_inner(recipe: &DocumentRecipe) -> RecipeDescriptor {
     let mut fingerprint = Fingerprint::new("storage.digest.recipe.docs.v1");
     fingerprint.write_str(recipe.input_format.as_str());
     fingerprint.write_u64(u64::from(recipe.strip_metadata));
@@ -258,6 +264,15 @@ pub(crate) fn plan_variants(
     recipe: &DocumentRecipe,
     limits: &DigestLimits,
 ) -> Result<Vec<PlanVariant>, DigestError> {
+    commons_auy::auy_trace_result!(internal, "storage", "storage.digest.docs.plan", {
+        plan_variants_inner(recipe, limits)
+    })
+}
+
+fn plan_variants_inner(
+    recipe: &DocumentRecipe,
+    limits: &DigestLimits,
+) -> Result<Vec<PlanVariant>, DigestError> {
     validate_recipe(recipe)?;
     let count = u32::try_from(recipe.outputs.len()).map_err(|_| DigestError::LimitExceeded)?;
     if count > limits.max_outputs() {
@@ -275,6 +290,15 @@ pub(crate) fn plan_variants(
 }
 
 fn validate_recipe(recipe: &DocumentRecipe) -> Result<(), DigestError> {
+    commons_auy::auy_trace_result!(
+        internal,
+        "storage",
+        "storage.digest.docs.validate_recipe",
+        { validate_recipe_inner(recipe) }
+    )
+}
+
+fn validate_recipe_inner(recipe: &DocumentRecipe) -> Result<(), DigestError> {
     if recipe.outputs.is_empty() || recipe.max_pages == 0 || recipe.max_bytes == 0 {
         return Err(DigestError::ConfigInvalid);
     }

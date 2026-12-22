@@ -7,7 +7,6 @@ use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};
 use chacha20poly1305::{Key, XChaCha20Poly1305, XNonce};
-use commons_auy::auy_trace_result;
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroize;
 
@@ -69,13 +68,15 @@ impl Keyring {
     ///
     /// Devolve [`Error::ConfigInvalid`] para `kid == 0`.
     pub fn new(active_kid: u8, active: SigningKey) -> Result<Self, Error> {
-        if active_kid == 0 {
-            return Err(Error::ConfigInvalid);
-        }
-        Ok(Self {
-            active_kid,
-            active,
-            previous: Vec::new(),
+        traced_sync!(public, "storage", "storage.links.keyring.new", {
+            if active_kid == 0 {
+                return Err(Error::ConfigInvalid);
+            }
+            Ok(Self {
+                active_kid,
+                active,
+                previous: Vec::new(),
+            })
         })
     }
 
@@ -85,15 +86,17 @@ impl Keyring {
     ///
     /// Devolve [`Error::ConfigInvalid`] para `kid` zero, repetido ou acima do limite.
     pub fn with_previous(mut self, kid: u8, key: SigningKey) -> Result<Self, Error> {
-        if kid == 0
-            || kid == self.active_kid
-            || self.previous.len() >= MAX_PREVIOUS_KEYS
-            || self.previous.iter().any(|(known, _)| *known == kid)
-        {
-            return Err(Error::ConfigInvalid);
-        }
-        self.previous.push((kid, key));
-        Ok(self)
+        traced_sync!(public, "storage", "storage.links.keyring.with_previous", {
+            if kid == 0
+                || kid == self.active_kid
+                || self.previous.len() >= MAX_PREVIOUS_KEYS
+                || self.previous.iter().any(|(known, _)| *known == kid)
+            {
+                return Err(Error::ConfigInvalid);
+            }
+            self.previous.push((kid, key));
+            Ok(self)
+        })
     }
 
     const fn active(&self) -> (u8, &SigningKey) {
@@ -164,7 +167,7 @@ impl AeadTokenCodec {
 
 impl TokenCodec for AeadTokenCodec {
     fn seal(&self, claims: &TokenClaims) -> Result<String, Error> {
-        auy_trace_result!(internal, "storage", "storage.crypto.seal", {
+        traced_sync!(internal, "storage", "storage.crypto.seal", {
             let mut nonce = [0_u8; NONCE_BYTES];
             getrandom::fill(&mut nonce)
                 .map_err(|_| Error::io(std::io::Error::other("entropy source unavailable")))?;
@@ -173,7 +176,7 @@ impl TokenCodec for AeadTokenCodec {
     }
 
     fn open(&self, token: &str) -> Result<TokenClaims, Error> {
-        auy_trace_result!(internal, "storage", "storage.crypto.open", {
+        traced_sync!(internal, "storage", "storage.crypto.open", {
             if token.is_empty() || token.len() > MAX_TOKEN_TEXT_BYTES {
                 return Err(Error::TokenInvalid);
             }

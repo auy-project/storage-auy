@@ -13,7 +13,7 @@ impl Storage {
     ///
     /// Devolve conflito, ausência, capacidade não suportada ou erro de backend.
     pub async fn promote(&self, path: &ObjectPath, observed: &Etag) -> Result<ObjectInfo, Error> {
-        auy_trace_result!(public, "storage", "storage.promote", {
+        traced_async!(public, "storage", "storage.promote", {
             self.limits.validate_path(path)?;
             if !self.backend.capabilities().conditional_write {
                 return Err(Error::UnsupportedCapability);

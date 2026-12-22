@@ -6,16 +6,17 @@
 )]
 
 use crate::digest_error::DigestError;
+use crate::digest_media::hash_output;
 use crate::digest_presentation::{
-    CaptionFormat, DigestPlan, MediaTrack, PresentationMetadata, RecipeExecution, TrackKind,
-    ValidationReport, VideoSet, VideoVariant,
+    CaptionFormat, DigestPlan, MediaTrack, MetadataHandling, PresentationMetadata, RecipeExecution,
+    TrackKind, ValidationReport, VideoSet, VideoVariant,
 };
 use crate::digest_worker::DigestWorker;
 use crate::digest_workspace::Workspace;
 
 use super::media::{
     CAPTIONS_FILE, CAPTIONS_VARIANT, POSTER_FILE, POSTER_VARIANT, SourceProbe, built_output,
-    encode_poster, encode_video, frames_estimate, hash_output, probe_source, target_dimensions,
+    encode_poster, encode_video, frames_estimate, probe_source, target_dimensions,
     video_output_spec,
 };
 use super::recipe::{RECIPE_ID, SubtitlePolicy, VideoRecipe, validate_recipe};
@@ -27,7 +28,9 @@ pub(crate) async fn execute(
     plan: &DigestPlan,
     workspace: &Workspace,
 ) -> Result<RecipeExecution, DigestError> {
-    execute_inner(worker, recipe, plan, workspace).await
+    commons_auy::auy_trace_result!(internal, "storage", "storage.digest.video.execute", {
+        execute_inner(worker, recipe, plan, workspace).await
+    })
 }
 
 #[allow(
@@ -152,6 +155,11 @@ async fn execute_inner(
             source_width: probe.width,
             source_height: probe.height,
             duration_ms: probe.duration_ms,
+            metadata_handling: if recipe.strip_metadata() {
+                MetadataHandling::Stripped
+            } else {
+                MetadataHandling::Preserved
+            },
             variants,
             tracks,
             poster: poster_variant,
@@ -164,6 +172,15 @@ async fn execute_inner(
 }
 
 fn validate_probe(probe: &SourceProbe, recipe: &VideoRecipe) -> Result<(), DigestError> {
+    commons_auy::auy_trace_result!(
+        internal,
+        "storage",
+        "storage.digest.video.validate_probe",
+        { validate_probe_inner(probe, recipe) }
+    )
+}
+
+fn validate_probe_inner(probe: &SourceProbe, recipe: &VideoRecipe) -> Result<(), DigestError> {
     if probe.width < 2 || probe.height < 2 || probe.duration_ms == 0 {
         return Err(DigestError::InputInvalid);
     }

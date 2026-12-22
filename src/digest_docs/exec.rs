@@ -10,8 +10,8 @@
 use crate::digest_config::DigestLimits;
 use crate::digest_error::DigestError;
 use crate::digest_presentation::{
-    BuiltOutput, DigestPlan, DigestWarning, DocumentFormat, DocumentSet, PresentationMetadata,
-    RecipeExecution, ValidationReport,
+    BuiltOutput, DigestPlan, DigestWarning, DocumentFormat, DocumentSet, DocumentSourceFormat,
+    MetadataHandling, PresentationMetadata, RecipeExecution, ValidationReport,
 };
 use crate::digest_worker::DigestWorker;
 use crate::digest_workspace::Workspace;
@@ -74,6 +74,17 @@ impl ExecutionState {
 
 /// Metadados determinísticos da receita de documentos.
 pub(crate) async fn execute(
+    worker: &DigestWorker,
+    recipe: &DocumentRecipe,
+    plan: &DigestPlan,
+    workspace: &Workspace,
+) -> Result<RecipeExecution, DigestError> {
+    commons_auy::auy_trace_result!(internal, "storage", "storage.digest.docs.execute", {
+        execute_inner(worker, recipe, plan, workspace).await
+    })
+}
+
+async fn execute_inner(
     worker: &DigestWorker,
     recipe: &DocumentRecipe,
     plan: &DigestPlan,
@@ -172,17 +183,45 @@ pub(crate) async fn execute(
     } else {
         (recipe.title.clone(), recipe.language.clone())
     };
+    let metadata_handling = if recipe.strip_metadata {
+        if external_outputs {
+            MetadataHandling::BestEffort
+        } else {
+            MetadataHandling::Stripped
+        }
+    } else {
+        MetadataHandling::Preserved
+    };
+    let pdf_profile = recipe.outputs.iter().find_map(|output| match output {
+        DocumentOutput::Pdf(profile) => Some(profile.as_str().into()),
+        _ => None,
+    });
     Ok(RecipeExecution {
         outputs: state.outputs,
         presentation: PresentationMetadata::Document(DocumentSet {
+            source_format: source_format(recipe.input_format),
             title: metadata_title,
             language: metadata_language,
             page_count: state.pages,
+            pdf_profile,
+            metadata_handling,
             formats: state.formats,
         }),
         validation: state.validation,
         warnings: state.warnings,
     })
+}
+
+fn source_format(format: DocumentInputFormat) -> DocumentSourceFormat {
+    match format {
+        DocumentInputFormat::Docx => DocumentSourceFormat::Docx,
+        DocumentInputFormat::Odt => DocumentSourceFormat::Odt,
+        DocumentInputFormat::Rtf => DocumentSourceFormat::Rtf,
+        DocumentInputFormat::Txt => DocumentSourceFormat::Txt,
+        DocumentInputFormat::Markdown => DocumentSourceFormat::Markdown,
+        DocumentInputFormat::Epub => DocumentSourceFormat::Epub,
+        DocumentInputFormat::Html => DocumentSourceFormat::Html,
+    }
 }
 
 fn build_pure_doc(
@@ -202,6 +241,16 @@ fn build_pure_doc(
 }
 
 async fn produce_output(
+    ctx: &ExecCtx<'_>,
+    output: &DocumentOutput,
+    lo_html: &mut Option<String>,
+) -> Result<OutputResult, DigestError> {
+    commons_auy::auy_trace_result!(internal, "storage", "storage.digest.docs.output", {
+        produce_output_inner(ctx, output, lo_html).await
+    })
+}
+
+async fn produce_output_inner(
     ctx: &ExecCtx<'_>,
     output: &DocumentOutput,
     lo_html: &mut Option<String>,
@@ -319,6 +368,15 @@ impl ExecCtx<'_> {
 }
 
 async fn load_external_html(
+    ctx: &ExecCtx<'_>,
+    lo_html: &mut Option<String>,
+) -> Result<String, DigestError> {
+    commons_auy::auy_trace_result!(internal, "storage", "storage.digest.docs.load_html", {
+        load_external_html_inner(ctx, lo_html).await
+    })
+}
+
+async fn load_external_html_inner(
     ctx: &ExecCtx<'_>,
     lo_html: &mut Option<String>,
 ) -> Result<String, DigestError> {

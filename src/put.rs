@@ -190,7 +190,7 @@ impl Storage {
         body: Body<'_>,
         opts: PutOptions,
     ) -> Result<ObjectInfo, Error> {
-        auy_trace_result!(public, "storage", "storage.put", {
+        traced_async!(public, "storage", "storage.put", {
             self.limits.validate_path(&path)?;
             self.limits.validate_metadata_limits(&opts.metadata)?;
             let capabilities = self.backend.capabilities();

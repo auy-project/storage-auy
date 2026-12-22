@@ -164,7 +164,7 @@ fn list_page<'a>(
 impl Storage {
     /// Lista o namespace lógico com quarentena sombreando ready na mesma ordem lexical.
     pub fn list(&self, opts: ListOptions) -> ListStream<'_> {
-        auy_trace!(public, "storage", "storage.list", {
+        traced_value_sync!(public, "storage", "storage.list", {
             if let Err(error) = self.limits.validate_list_options(&opts) {
                 let stream: ListStream<'_> = Box::pin(ErrorOnce { error: Some(error) });
                 return stream;
@@ -179,7 +179,7 @@ impl Storage {
 
     /// Lista apenas a área de quarentena, sem segundo estado lógico.
     pub fn quarantine(&self, opts: ListOptions) -> ListStream<'_> {
-        auy_trace!(public, "storage", "storage.quarantine", {
+        traced_value_sync!(public, "storage", "storage.quarantine", {
             if let Err(error) = self.limits.validate_list_options(&opts) {
                 let stream: ListStream<'_> = Box::pin(ErrorOnce { error: Some(error) });
                 return stream;

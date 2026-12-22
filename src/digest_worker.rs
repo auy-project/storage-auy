@@ -52,12 +52,14 @@ impl DigestWorker {
     ///
     /// Devolve [`DigestError::ConfigInvalid`] para configuração inconsistente.
     pub fn new(storage: Storage, config: DigestConfig) -> Result<Self, DigestError> {
-        if config.limits().max_outputs() == 0 {
-            return Err(DigestError::ConfigInvalid);
-        }
-        Ok(Self {
-            storage,
-            config: Arc::new(config),
+        traced_sync!(public, "storage", "storage.digest.worker.new", {
+            if config.limits().max_outputs() == 0 {
+                return Err(DigestError::ConfigInvalid);
+            }
+            Ok(Self {
+                storage,
+                config: Arc::new(config),
+            })
         })
     }
 
@@ -171,9 +173,11 @@ impl DigestWorker {
         role: &str,
         args: &[&str],
     ) -> Result<ToolOutput, DigestError> {
-        ToolRunner::new(&self.config)
-            .run(workspace, role, args)
-            .await
+        auy_trace_result!(internal, "storage", "storage.digest.tool.run", {
+            ToolRunner::new(&self.config)
+                .run(workspace, role, args)
+                .await
+        })
     }
 
     #[allow(
@@ -204,20 +208,22 @@ impl DigestWorker {
     }
 
     async fn verify_source(&self, source: &SourceRef) -> Result<ObjectInfo, DigestError> {
-        let info = self
-            .storage
-            .head(source.path())
-            .await
-            .map_err(DigestError::from_storage)?;
-        if info.etag != *source.etag() || info.size != source.size() {
-            return Err(DigestError::SourceChanged);
-        }
-        if let (Some(expected), Some(actual)) = (source.digest(), info.digest.as_ref())
-            && expected != actual
-        {
-            return Err(DigestError::SourceChanged);
-        }
-        Ok(info)
+        traced_async!(internal, "storage", "storage.digest.source.verify", {
+            let info = self
+                .storage
+                .head(source.path())
+                .await
+                .map_err(DigestError::from_storage)?;
+            if info.etag != *source.etag() || info.size != source.size() {
+                return Err(DigestError::SourceChanged);
+            }
+            if let (Some(expected), Some(actual)) = (source.digest(), info.digest.as_ref())
+                && expected != actual
+            {
+                return Err(DigestError::SourceChanged);
+            }
+            Ok(info)
+        })
     }
 
     async fn read_source(
@@ -225,43 +231,45 @@ impl DigestWorker {
         source: &SourceRef,
         workspace: &Workspace,
     ) -> Result<Sha256, DigestError> {
-        let (info, mut stream) = self
-            .storage
-            .get(source.path(), GetOptions::full())
-            .await
-            .map_err(DigestError::from_storage)?;
-        if info.etag != *source.etag() || info.size != source.size() {
-            return Err(DigestError::SourceChanged);
-        }
-        let mut file = tokio::fs::File::from_std(workspace.create_input()?);
-        let mut hasher = Sha256Hasher::new();
-        let mut total = 0_u64;
-        loop {
-            let next = poll_fn(|cx| Pin::new(&mut stream).poll_next(cx)).await;
-            let Some(item) = next else {
-                break;
-            };
-            let chunk = item.map_err(DigestError::from_storage)?;
-            let len = u64::try_from(chunk.len()).map_err(|_| DigestError::LimitExceeded)?;
-            total = total.checked_add(len).ok_or(DigestError::LimitExceeded)?;
-            if total > self.config.limits().max_input_bytes() {
-                return Err(DigestError::LimitExceeded);
+        traced_async!(internal, "storage", "storage.digest.source.read", {
+            let (info, mut stream) = self
+                .storage
+                .get(source.path(), GetOptions::full())
+                .await
+                .map_err(DigestError::from_storage)?;
+            if info.etag != *source.etag() || info.size != source.size() {
+                return Err(DigestError::SourceChanged);
             }
-            hasher.update(&chunk);
-            file.write_all(&chunk).await.map_err(DigestError::io)?;
-        }
-        file.flush().await.map_err(DigestError::io)?;
-        if total != source.size() {
-            return Err(DigestError::SourceChanged);
-        }
-        let digest_bytes: [u8; 32] = hasher.finalize().into();
-        let digest = Sha256::from_bytes(digest_bytes);
-        if let Some(expected) = source.digest()
-            && expected != &digest
-        {
-            return Err(DigestError::SourceChanged);
-        }
-        Ok(digest)
+            let mut file = tokio::fs::File::from_std(workspace.create_input()?);
+            let mut hasher = Sha256Hasher::new();
+            let mut total = 0_u64;
+            loop {
+                let next = poll_fn(|cx| Pin::new(&mut stream).poll_next(cx)).await;
+                let Some(item) = next else {
+                    break;
+                };
+                let chunk = item.map_err(DigestError::from_storage)?;
+                let len = u64::try_from(chunk.len()).map_err(|_| DigestError::LimitExceeded)?;
+                total = total.checked_add(len).ok_or(DigestError::LimitExceeded)?;
+                if total > self.config.limits().max_input_bytes() {
+                    return Err(DigestError::LimitExceeded);
+                }
+                hasher.update(&chunk);
+                file.write_all(&chunk).await.map_err(DigestError::io)?;
+            }
+            file.flush().await.map_err(DigestError::io)?;
+            if total != source.size() {
+                return Err(DigestError::SourceChanged);
+            }
+            let digest_bytes: [u8; 32] = hasher.finalize().into();
+            let digest = Sha256::from_bytes(digest_bytes);
+            if let Some(expected) = source.digest()
+                && expected != &digest
+            {
+                return Err(DigestError::SourceChanged);
+            }
+            Ok(digest)
+        })
     }
 
     fn prepare_outputs(
@@ -270,78 +278,82 @@ impl DigestWorker {
         outputs: &[BuiltOutput],
         workspace: &Workspace,
     ) -> Result<Vec<PreparedOutput>, DigestError> {
-        let limits = self.config.limits();
-        let count = u32::try_from(outputs.len()).map_err(|_| DigestError::LimitExceeded)?;
-        if count == 0 || count > limits.max_outputs() {
-            return Err(DigestError::LimitExceeded);
-        }
-        let mut total = 0_u64;
-        let mut seen = std::collections::BTreeSet::new();
-        let mut prepared = Vec::with_capacity(outputs.len());
-        for output in outputs {
-            if !seen.insert(output.variant.clone()) {
-                return Err(DigestError::OutputConflict);
-            }
-            let path = plan.output_path(&output.variant, &output.extension)?;
-            let size = workspace.output_size(&output.file_name)?;
-            if size > limits.max_output_bytes() {
+        traced_sync!(internal, "storage", "storage.digest.outputs.prepare", {
+            let limits = self.config.limits();
+            let count = u32::try_from(outputs.len()).map_err(|_| DigestError::LimitExceeded)?;
+            if count == 0 || count > limits.max_outputs() {
                 return Err(DigestError::LimitExceeded);
             }
-            total = total.checked_add(size).ok_or(DigestError::LimitExceeded)?;
-            if total > limits.max_total_output_bytes() {
-                return Err(DigestError::LimitExceeded);
+            let mut total = 0_u64;
+            let mut seen = std::collections::BTreeSet::new();
+            let mut prepared = Vec::with_capacity(outputs.len());
+            for output in outputs {
+                if !seen.insert(output.variant.clone()) {
+                    return Err(DigestError::OutputConflict);
+                }
+                let path = plan.output_path(&output.variant, &output.extension)?;
+                let size = workspace.output_size(&output.file_name)?;
+                if size > limits.max_output_bytes() {
+                    return Err(DigestError::LimitExceeded);
+                }
+                total = total.checked_add(size).ok_or(DigestError::LimitExceeded)?;
+                if total > limits.max_total_output_bytes() {
+                    return Err(DigestError::LimitExceeded);
+                }
+                let bytes = workspace.read_output_limited(&output.file_name, size)?;
+                let digest_bytes: [u8; 32] = Sha256Hasher::digest(&bytes).into();
+                let digest = Sha256::from_bytes(digest_bytes);
+                prepared.push(PreparedOutput {
+                    variant: output.variant.clone(),
+                    path,
+                    media_type: output.media_type.clone(),
+                    bytes: Bytes::from(bytes),
+                    size,
+                    digest,
+                });
             }
-            let bytes = workspace.read_output_limited(&output.file_name, size)?;
-            let digest_bytes: [u8; 32] = Sha256Hasher::digest(&bytes).into();
-            let digest = Sha256::from_bytes(digest_bytes);
-            prepared.push(PreparedOutput {
-                variant: output.variant.clone(),
-                path,
-                media_type: output.media_type.clone(),
-                bytes: Bytes::from(bytes),
-                size,
-                digest,
-            });
-        }
-        Ok(prepared)
+            Ok(prepared)
+        })
     }
 
     async fn publish_outputs(
         &self,
         prepared: &[PreparedOutput],
     ) -> Result<(Vec<DigestOutput>, bool), DigestError> {
-        let capabilities = self.storage.capabilities();
-        let limits = self.config.limits();
-        let mut published = Vec::with_capacity(prepared.len());
-        let mut created = Vec::new();
-        let mut reused_all = true;
-        for item in prepared {
-            match self
-                .publish_one(
-                    item,
-                    capabilities.conditional_write,
-                    limits.max_output_bytes(),
-                )
-                .await
-            {
-                Ok((output, created_new)) => {
-                    if created_new {
-                        reused_all = false;
-                        created.push(output.path.clone());
-                    }
-                    published.push(output);
-                }
-                Err(error) => {
-                    for path in created.iter().rev() {
-                        if self.storage.delete(path).await.is_err() {
-                            // Erro original prevalece; limpeza é best-effort e rastreada pelo root.
+        traced_async!(internal, "storage", "storage.digest.outputs.publish", {
+            let capabilities = self.storage.capabilities();
+            let limits = self.config.limits();
+            let mut published = Vec::with_capacity(prepared.len());
+            let mut created = Vec::new();
+            let mut reused_all = true;
+            for item in prepared {
+                match self
+                    .publish_one(
+                        item,
+                        capabilities.conditional_write,
+                        limits.max_output_bytes(),
+                    )
+                    .await
+                {
+                    Ok((output, created_new)) => {
+                        if created_new {
+                            reused_all = false;
+                            created.push(output.path.clone());
                         }
+                        published.push(output);
                     }
-                    return Err(error);
+                    Err(error) => {
+                        for path in created.iter().rev() {
+                            if self.storage.delete(path).await.is_err() {
+                                // Erro original prevalece; limpeza é best-effort e rastreada pelo root.
+                            }
+                        }
+                        return Err(error);
+                    }
                 }
             }
-        }
-        Ok((published, reused_all))
+            Ok((published, reused_all))
+        })
     }
 
     #[allow(
@@ -354,91 +366,94 @@ impl DigestWorker {
         conditional_write: bool,
         max_output: u64,
     ) -> Result<(DigestOutput, bool), DigestError> {
-        match self.storage.head(&item.path).await {
-            Ok(existing) => {
-                if existing.size == item.size && existing.digest == Some(item.digest) {
-                    return Ok((
-                        DigestOutput {
-                            variant: item.variant.clone(),
-                            path: item.path.clone(),
-                            media_type: existing
-                                .media_type
-                                .unwrap_or_else(|| item.media_type.clone()),
-                            size: existing.size,
-                            digest: item.digest,
-                            etag: existing.etag,
-                            state: existing.state,
-                        },
-                        false,
-                    ));
+        traced_async!(internal, "storage", "storage.digest.put_derivative", {
+            match self.storage.head(&item.path).await {
+                Ok(existing) => {
+                    if existing.size == item.size && existing.digest == Some(item.digest) {
+                        return Ok((
+                            DigestOutput {
+                                variant: item.variant.clone(),
+                                path: item.path.clone(),
+                                media_type: existing
+                                    .media_type
+                                    .unwrap_or_else(|| item.media_type.clone()),
+                                size: existing.size,
+                                digest: item.digest,
+                                etag: existing.etag,
+                                state: existing.state,
+                            },
+                            false,
+                        ));
+                    }
+                    return Err(DigestError::OutputConflict);
                 }
+                Err(crate::contract::Error::NotFound) => {}
+                Err(error) => return Err(DigestError::from_storage(error)),
+            }
+            if !conditional_write {
                 return Err(DigestError::OutputConflict);
             }
-            Err(crate::contract::Error::NotFound) => {}
-            Err(error) => return Err(DigestError::from_storage(error)),
-        }
-        if !conditional_write {
-            return Err(DigestError::OutputConflict);
-        }
-        let precondition = WritePrecondition::CreateOnly;
-        let opts = PutOptions {
-            media_type: Some(item.media_type.clone()),
-            metadata: Metadata::empty(),
-            max_size: Some(max_output),
-            precondition,
-            expected_size: Some(item.size),
-            expected_digest: Some(item.digest),
-        };
-        match self
-            .storage
-            .put(
-                item.path.clone(),
-                Body::from_bytes(item.bytes.clone()),
-                opts,
-            )
-            .await
-        {
-            Ok(info) => Ok((
-                DigestOutput {
-                    variant: item.variant.clone(),
-                    path: item.path.clone(),
-                    media_type: item.media_type.clone(),
-                    size: info.size,
-                    digest: item.digest,
-                    etag: info.etag,
-                    state: info.state,
-                },
-                true,
-            )),
-            Err(
-                crate::contract::Error::PreconditionFailed | crate::contract::Error::StateConflict,
-            ) => {
-                let existing = self
-                    .storage
-                    .head(&item.path)
-                    .await
-                    .map_err(DigestError::from_storage)?;
-                if existing.size == item.size && existing.digest == Some(item.digest) {
-                    Ok((
-                        DigestOutput {
-                            variant: item.variant.clone(),
-                            path: item.path.clone(),
-                            media_type: existing
-                                .media_type
-                                .unwrap_or_else(|| item.media_type.clone()),
-                            size: existing.size,
-                            digest: item.digest,
-                            etag: existing.etag,
-                            state: existing.state,
-                        },
-                        false,
-                    ))
-                } else {
-                    Err(DigestError::OutputConflict)
+            let precondition = WritePrecondition::CreateOnly;
+            let opts = PutOptions {
+                media_type: Some(item.media_type.clone()),
+                metadata: Metadata::empty(),
+                max_size: Some(max_output),
+                precondition,
+                expected_size: Some(item.size),
+                expected_digest: Some(item.digest),
+            };
+            match self
+                .storage
+                .put(
+                    item.path.clone(),
+                    Body::from_bytes(item.bytes.clone()),
+                    opts,
+                )
+                .await
+            {
+                Ok(info) => Ok((
+                    DigestOutput {
+                        variant: item.variant.clone(),
+                        path: item.path.clone(),
+                        media_type: item.media_type.clone(),
+                        size: info.size,
+                        digest: item.digest,
+                        etag: info.etag,
+                        state: info.state,
+                    },
+                    true,
+                )),
+                Err(
+                    crate::contract::Error::PreconditionFailed
+                    | crate::contract::Error::StateConflict,
+                ) => {
+                    let existing = self
+                        .storage
+                        .head(&item.path)
+                        .await
+                        .map_err(DigestError::from_storage)?;
+                    if existing.size == item.size && existing.digest == Some(item.digest) {
+                        Ok((
+                            DigestOutput {
+                                variant: item.variant.clone(),
+                                path: item.path.clone(),
+                                media_type: existing
+                                    .media_type
+                                    .unwrap_or_else(|| item.media_type.clone()),
+                                size: existing.size,
+                                digest: item.digest,
+                                etag: existing.etag,
+                                state: existing.state,
+                            },
+                            false,
+                        ))
+                    } else {
+                        Err(DigestError::OutputConflict)
+                    }
                 }
+                Err(error) => Err(DigestError::from_storage(error)),
             }
-            Err(error) => Err(DigestError::from_storage(error)),
-        }
+        })
     }
 }
 

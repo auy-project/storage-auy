@@ -8,9 +8,10 @@ pub use crate::digest_error::DigestError;
 pub use crate::digest_presentation::{
     ArchiveEntry, ArchiveEntryStatus, ArchiveSet, AudioContainer, AudioSet, AudioVariant,
     BuiltOutput, CaptionFormat, CodeSet, CopySet, DIGEST_SCHEMA_VERSION, DigestOutcome,
-    DigestOutput, DigestPlan, DigestWarning, DocumentFormat, DocumentSet, ImageFormat, ImageSet,
-    ImageVariant, MediaTrack, PasswordExportSet, PlanVariant, PresentationMetadata, QualityMetric,
-    QualityReport, RecipeExecution, SourceRef, TableFormat, TableSet, TableSheet, TableVariant,
+    DigestOutput, DigestPlan, DigestWarning, DocumentFormat, DocumentSet, DocumentSourceFormat,
+    ImageFormat, ImageSet, ImageSourceFormat, ImageVariant, MediaTrack, MetadataHandling,
+    PasswordExportSet, PlanVariant, PresentationMetadata, QualityMetric, QualityReport,
+    RecipeExecution, SourceRef, TableFormat, TableSet, TableSheet, TableSourceFormat, TableVariant,
     TrackKind, ValidationReport, ValidationStatus, VideoContainer, VideoSet, VideoVariant,
 };
 pub use crate::digest_recipe::{CopyRecipe, DigestJob, DigestRecipe};

@@ -243,6 +243,12 @@ pub(super) async fn docs_outputs_quarantined() {
         PresentationMetadata::Document(_)
     ));
     if let PresentationMetadata::Document(set) = &outcome.presentation {
+        assert_eq!(set.source_format, storage_auy::DocumentSourceFormat::Html);
+        assert_eq!(
+            set.metadata_handling,
+            storage_auy::MetadataHandling::Preserved
+        );
+        assert_eq!(set.pdf_profile.as_deref(), Some("pdfa-2b"));
         assert_eq!(set.title.as_deref(), Some("Título seguro"));
         assert_eq!(set.language.as_deref(), Some("pt-BR"));
         assert_eq!(set.formats.len(), 5);
@@ -252,6 +258,27 @@ pub(super) async fn docs_outputs_quarantined() {
     assert!(md.contains("Documento"));
     let html = String::from_utf8(env.read_output(&outcome, "html").await).expect("utf8");
     assert!(html.contains("<p>Documento</p>"));
+
+    let mut stripped_external = html_recipe(vec![DocumentOutput::Docx]);
+    stripped_external.strip_metadata = true;
+    let outcome = env
+        .run(
+            &worker,
+            stripped_external,
+            "src/segredo2.html",
+            b"<p>Documento</p>",
+        )
+        .await
+        .expect("strip externo");
+    if let PresentationMetadata::Document(set) = &outcome.presentation {
+        assert_eq!(set.source_format, storage_auy::DocumentSourceFormat::Html);
+        assert_eq!(
+            set.metadata_handling,
+            storage_auy::MetadataHandling::BestEffort
+        );
+        assert!(set.title.is_none());
+        assert!(set.language.is_none());
+    }
 }
 
 pub(super) async fn docs_pdf_reuses_pdf_validation() {

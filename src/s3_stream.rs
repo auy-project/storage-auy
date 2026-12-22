@@ -4,6 +4,10 @@
     clippy::redundant_pub_crate,
     reason = "módulo interno; pub(crate) preserva a fronteira contra unreachable_pub"
 )]
+#![allow(
+    clippy::disallowed_macros,
+    reason = "macros gerados pela expansão de tokio::select!, nunca invocados pelo código"
+)]
 use std::future::Future;
 use std::pin::Pin;
 use std::task::{Context, Poll};
@@ -13,6 +17,7 @@ use aws_sdk_s3::error::SdkError;
 use aws_sdk_s3::operation::put_object::{PutObjectError, PutObjectOutput};
 use aws_sdk_s3::primitives::ByteStream;
 use bytes::Bytes;
+use commons_auy::auy_trace_result;
 use futures_core::Stream;
 use http_body::{Body as HttpBody, Frame};
 use tokio::io::AsyncBufRead;
@@ -49,11 +54,21 @@ impl HttpBody for UploadBody {
     }
 }
 
-#[allow(
-    clippy::disallowed_macros,
-    reason = "macros gerados pela expansão de tokio::select!, nunca invocados pelo código"
-)]
 pub(crate) async fn pump_upload<F>(
+    send: F,
+    body: Body<'_>,
+    channel: mpsc::Sender<Result<Bytes, Error>>,
+    expected: u64,
+) -> Result<(F::Output, u64), Error>
+where
+    F: Future<Output = Result<PutObjectOutput, SdkError<PutObjectError, HttpResponse>>>,
+{
+    auy_trace_result!(internal, "storage", "storage.s3.stream_upload", {
+        pump_upload_inner(send, body, channel, expected).await
+    })
+}
+
+async fn pump_upload_inner<F>(
     send: F,
     body: Body<'_>,
     channel: mpsc::Sender<Result<Bytes, Error>>,
@@ -117,22 +132,24 @@ pub(crate) fn map_put_result(
     count: u64,
     opts: &BackendPut,
 ) -> Result<BackendInfo, Error> {
-    let output = result.map_err(map_sdk_error)?;
-    if opts.expected_size.is_some_and(|expected| expected != count) {
-        return Err(Error::IntegrityMismatch);
-    }
-    let etag_text = output
-        .e_tag()
-        .filter(|value| !value.is_empty() && !value.chars().any(char::is_control))
-        .ok_or(Error::IntegrityMismatch)?;
-    let etag = Etag::try_new(etag_text.to_owned().into_boxed_str())?;
-    Ok(BackendInfo {
-        etag,
-        size: count,
-        digest: None,
-        last_modified: None,
-        media_type: opts.media_type.clone(),
-        metadata: opts.metadata.clone(),
+    traced_sync!(internal, "storage", "storage.s3.map_put", {
+        let output = result.map_err(map_sdk_error)?;
+        if opts.expected_size.is_some_and(|expected| expected != count) {
+            return Err(Error::IntegrityMismatch);
+        }
+        let etag_text = output
+            .e_tag()
+            .filter(|value| !value.is_empty() && !value.chars().any(char::is_control))
+            .ok_or(Error::IntegrityMismatch)?;
+        let etag = Etag::try_new(etag_text.to_owned().into_boxed_str())?;
+        Ok(BackendInfo {
+            etag,
+            size: count,
+            digest: None,
+            last_modified: None,
+            media_type: opts.media_type.clone(),
+            metadata: opts.metadata.clone(),
+        })
     })
 }
 

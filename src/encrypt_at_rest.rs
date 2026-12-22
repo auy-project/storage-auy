@@ -52,7 +52,7 @@ impl EncryptedBackend {
     ///
     /// Devolve [`Error::ConfigInvalid`] se a configuração não passar na validação explícita.
     pub fn new(inner: Arc<dyn StorageBackend>, config: EncryptedConfig) -> Result<Self, Error> {
-        auy_trace_result!(public, "storage", "storage.encrypt_at_rest.new", {
+        traced_sync!(public, "storage", "storage.encrypt_at_rest.new", {
             config.validate()?;
             Ok(Self { inner, config })
         })
@@ -400,7 +400,7 @@ impl StorageBackend for EncryptedBackend {
 
     fn get(&self, key: BackendKey, range: Option<ByteRange>) -> BoxFuture<'_, BackendGet<'_>> {
         Box::pin(async move {
-            auy_trace_result!(internal, "storage", "storage.encrypt_at_rest.get", {
+            traced_async!(internal, "storage", "storage.encrypt_at_rest.get", {
                 let (info, plain) = self.get_inner(key, range).await?;
                 let stream: BodyStream<'_> = Box::pin(OwnedStream::new(Bytes::from(plain)));
                 Ok((info, stream))
@@ -418,7 +418,7 @@ impl StorageBackend for EncryptedBackend {
 
     fn delete(&self, key: BackendKey) -> BoxFuture<'_, Result<(), Error>> {
         Box::pin(async move {
-            auy_trace_result!(internal, "storage", "storage.encrypt_at_rest.delete", {
+            traced_async!(internal, "storage", "storage.encrypt_at_rest.delete", {
                 let opaque = crypto::opaque_id(&self.config, key.path())?;
                 let inner_key = BackendKey::new(key.area(), opaque);
                 self.inner.delete(inner_key).await

@@ -17,7 +17,7 @@ impl Storage {
         path: &ObjectPath,
         opts: GetOptions,
     ) -> Result<(ObjectInfo, BodyStream<'_>), Error> {
-        auy_trace_result!(public, "storage", "storage.get", {
+        traced_async!(public, "storage", "storage.get", {
             if opts.range.is_some() && !self.backend.capabilities().range {
                 return Err(Error::UnsupportedCapability);
             }

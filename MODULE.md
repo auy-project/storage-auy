@@ -22,12 +22,13 @@ public:
     MAX_TOKEN_BYTES, EncryptedBackend, EncryptedConfig, EncryptedConfigInput, EncryptedKeyring,
     DigestConfig, DigestLimits, DigestLimitsInput, DigestError, DigestPlan, DigestOutcome,
     DigestOutput, DigestRecipe, DigestJob, CopyRecipe, DigestWorker, SourceRef, PlanVariant,
-    PresentationMetadata, ImageSet, ImageVariant, ImageFormat, QualityReport, QualityMetric,
-    AudioSet, AudioVariant, AudioContainer, AudioMetadataPolicy, MediaTrack, TrackKind,
-    CaptionFormat, TranscriptionConfig, TranscriptionPolicy, TranscriptionProvider,
-    VideoSet, VideoVariant, VideoContainer, VideoProfile, VideoRecipe, SubtitlePolicy,
-    TableSet, TableSheet, TableVariant, TableFormat, SpreadsheetRecipe, CsvPolicy,
-    CodeSet, CodeRecipe, DocumentSet, DocumentFormat, DocumentInputFormat, DocumentOutput,
+    PresentationMetadata, ImageSet, ImageVariant, ImageFormat, ImageSourceFormat, QualityReport,
+    QualityMetric, MetadataHandling, AudioSet, AudioVariant, AudioContainer, AudioMetadataPolicy,
+    MediaTrack, TrackKind, CaptionFormat, TranscriptionConfig, TranscriptionPolicy,
+    TranscriptionProvider, VideoSet, VideoVariant, VideoContainer, VideoProfile, VideoRecipe,
+    SubtitlePolicy, TableSet, TableSheet, TableVariant, TableFormat, TableSourceFormat,
+    SpreadsheetRecipe, CsvPolicy, CodeSet, CodeRecipe, DocumentSet, DocumentFormat,
+    DocumentSourceFormat, DocumentInputFormat, DocumentOutput,
     DocumentRecipe, PdfProfile, PdfRecipe, EncryptedInputPolicy, ArchiveSet, ArchiveEntry,
     ArchiveEntryStatus, ArchivePolicy, ArchiveRecipe, NestedArchivePolicy,
     EncryptedEntriesPolicy, PasswordExportSet, PasswordExportRecipe, PasswordExportFormat,
@@ -143,10 +144,10 @@ invariants:
     oracle: derived
     counterexample: "PDF `/Type/Page` conta zero e passa por max_pages; saída sem objetos de página é publicada sem limite."
   - id: storage.digest.presentation.pure
-    rule: "PresentationMetadata é dado puro (sem HTML/srcset/sizes/track/JS) e o consumidor decide página; validation distingue Validated de Unverified."
-    test: image_metadata_is_presentation_only_without_html, pdf_validation_result_recorded_and_unverified_blocks_claim
+    rule: "PresentationMetadata é dado puro (sem HTML/srcset/sizes/track/JS/PII) com allowlist por tipo (formato de origem, política de metadados, perfil PDF token), e o consumidor decide página; validation distingue Validated de Unverified."
+    test: image_metadata_is_presentation_only_without_html, image_preset_produces_five_widths_per_format, audio_metadata_policy_explicit, pdf_output_quarantined, pdf_validation_result_recorded_and_unverified_blocks_claim, docs_outputs_quarantined
     oracle: derived
-    counterexample: "Outcome embute <picture>/srcset ou trata Unverified como conforme."
+    counterexample: "Outcome embute <picture>/srcset, metadado cru EXIF/container ou trata Unverified como conforme."
   - id: storage.encrypt.aead_keyed
     rule: "EncryptedBackend usa id físico PRF separado, chunks XChaCha20-Poly1305 com AAD/versão e keyring; nome físico não revela path/extensão/mídia/estado e adulteração falha."
     test: roundtrip_put_head_get_range_delete, physical_name_has_no_path_name_extension_media_or_state, tampered_chunk_or_truncated_is_error
@@ -212,8 +213,9 @@ ETag observado, ou token AEAD opaco que autoriza uma única operação de transf
   (`python3 tools/gen_boundaries.py`), UI e `./tools/verify.sh`.
 - Nova invariante: adicione testemunha e contraexemplo em `MODULE.md`, cubra no teste nomeado e
   regenere o boundary contract.
-- Nova operação instrumentada: adicione `auy_trace!`/`auy_trace_result!` com módulo `"storage"` e
-  registre em `tools/check_instrumentation.sh` (rode `--self-test`).
+- Nova operação instrumentada: adicione `auy_trace!`/`auy_trace_result!` (ou `traced_sync!`/
+  `traced_async!`/`traced_value_sync!` quando o corpo tiver `?`/`return`; ADR 0020) com módulo
+  `"storage"` e registre em `tools/check_instrumentation.sh` (rode `--self-test`).
 - Novo backend: implemente `StorageBackend`, declare `Capabilities` honestas, ADR de dependência
   e teste de contrato sob feature.
 
@@ -245,8 +247,11 @@ Features aditivas, `default = []`:
 
 ## Estado de publicação
 
-- `0.1.0` foi publicada no crates.io em 2026-12-22; `0.2.0` é esta árvore (tag `v0.2.0`) e
-  adiciona `DigestWorker::promote_outputs`, contagem PDF fail-closed e sincronização de docs.
+- `0.1.0` e `0.2.0` foram publicadas no crates.io em 2026-12-22; `0.3.0` é a árvore da tag
+  `v0.3.0` e adiciona `MetadataHandling`/`ImageSourceFormat`/`TableSourceFormat`/
+  `DocumentSourceFormat` e os campos de apresentação por tipo (ADR 0019); a instrumentação
+  ganhou saída garantida em erro, cobertura de 189 ops, testes de captura/timing/custo/redação/
+  fronteira e evidência de overhead (ADR 0020).
 - Publicação manual/assinada pelo owner `auy-storage` após `./tools/verify.sh` verde 2×,
   `cargo package --locked` e `cargo publish --dry-run --locked`; procedimento em
   [`docs/ops/runbook.md`](docs/ops/runbook.md). O `min-publish-age` de `.cargo/config.toml` vale

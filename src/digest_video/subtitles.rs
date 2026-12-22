@@ -50,6 +50,12 @@ pub(super) fn validate_label(label: &str) -> Result<(), DigestError> {
 
 /// Normaliza um `WebVTT` não confiável em saída canônica e livre de conteúdo ativo.
 pub(super) fn sanitize_vtt(raw: &str) -> Result<String, DigestError> {
+    commons_auy::auy_trace_result!(internal, "storage", "storage.digest.video.subtitles", {
+        sanitize_vtt_inner(raw)
+    })
+}
+
+fn sanitize_vtt_inner(raw: &str) -> Result<String, DigestError> {
     if raw.is_empty() || raw.len() > MAX_VTT_BYTES {
         return Err(DigestError::ConfigInvalid);
     }

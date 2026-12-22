@@ -2,6 +2,123 @@
 
 use crate::contract::Sha256;
 
+/// Como a receita tratou metadados embutidos da origem.
+#[non_exhaustive]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MetadataHandling {
+    /// Metadados removidos do derivado por receita explícita.
+    Stripped,
+    /// Remoção pedida, mas a ferramenta externa pode preservar parte; os avisos do outcome detalham.
+    BestEffort,
+    /// Metadados preservados no derivado; o consumidor decide o que não expor.
+    Preserved,
+    /// A receita não controla metadados embutidos; o consumidor usa apenas os campos seguros.
+    NotControlled,
+}
+
+impl MetadataHandling {
+    /// Rótulo estável para apresentação e JSON.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Stripped => "stripped",
+            Self::BestEffort => "best_effort",
+            Self::Preserved => "preserved",
+            Self::NotControlled => "not_controlled",
+        }
+    }
+}
+
+/// Formato raster real detectado na origem (magic bytes/`ffprobe`), nunca a extensão declarada.
+#[non_exhaustive]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ImageSourceFormat {
+    /// PNG.
+    Png,
+    /// JPEG.
+    Jpeg,
+    /// WebP.
+    WebP,
+    /// GIF.
+    Gif,
+    /// AVIF.
+    Avif,
+}
+
+impl ImageSourceFormat {
+    /// Rótulo estável para apresentação e JSON.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Png => "png",
+            Self::Jpeg => "jpeg",
+            Self::WebP => "webp",
+            Self::Gif => "gif",
+            Self::Avif => "avif",
+        }
+    }
+}
+
+/// Formato de planilha detectado pelo conteúdo (container ZIP), nunca pela extensão.
+#[non_exhaustive]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TableSourceFormat {
+    /// XLSX.
+    Xlsx,
+    /// ODS.
+    Ods,
+}
+
+impl TableSourceFormat {
+    /// Rótulo estável para apresentação e JSON.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Xlsx => "xlsx",
+            Self::Ods => "ods",
+        }
+    }
+}
+
+/// Formato de entrada declarado para documentos e PDF.
+#[non_exhaustive]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DocumentSourceFormat {
+    /// PDF.
+    Pdf,
+    /// DOCX.
+    Docx,
+    /// ODT.
+    Odt,
+    /// RTF.
+    Rtf,
+    /// Texto UTF-8.
+    Txt,
+    /// Markdown.
+    Markdown,
+    /// EPUB.
+    Epub,
+    /// HTML sanitizado na entrada.
+    Html,
+}
+
+impl DocumentSourceFormat {
+    /// Rótulo estável para apresentação e JSON.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Pdf => "pdf",
+            Self::Docx => "docx",
+            Self::Odt => "odt",
+            Self::Rtf => "rtf",
+            Self::Txt => "txt",
+            Self::Markdown => "markdown",
+            Self::Epub => "epub",
+            Self::Html => "html",
+        }
+    }
+}
+
 /// Formato raster produzido.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ImageFormat {
@@ -59,6 +176,10 @@ pub struct ImageSet {
     pub source_width: u32,
     /// Altura da origem.
     pub source_height: u32,
+    /// Formato real detectado na origem.
+    pub source_format: ImageSourceFormat,
+    /// Tratamento de metadados embutidos (EXIF/XMP/GPS) na receita.
+    pub metadata_handling: MetadataHandling,
     /// Variantes geradas.
     pub variants: Vec<ImageVariant>,
     /// Relatórios de qualidade.
@@ -137,6 +258,8 @@ pub struct MediaTrack {
 pub struct AudioSet {
     /// Duração em milissegundos.
     pub duration_ms: u64,
+    /// Tratamento de metadados embutidos (tags/capa/comentários) na receita.
+    pub metadata_handling: MetadataHandling,
     /// Variantes de áudio.
     pub variants: Vec<AudioVariant>,
     /// Faixas/transcrições.
@@ -180,6 +303,8 @@ pub struct VideoSet {
     pub source_height: u32,
     /// Duração em milissegundos.
     pub duration_ms: u64,
+    /// Tratamento de metadados embutidos (tags/container) na receita.
+    pub metadata_handling: MetadataHandling,
     /// Variantes.
     pub variants: Vec<VideoVariant>,
     /// Faixas/legendas.
@@ -234,6 +359,8 @@ pub struct TableSheet {
 /// Metadados puros de planilha.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TableSet {
+    /// Formato real do livro detectado pelo conteúdo.
+    pub source_format: TableSourceFormat,
     /// Idioma do documento.
     pub language: Box<str>,
     /// Abas processadas.
@@ -273,12 +400,18 @@ pub enum DocumentFormat {
 /// Metadados puros de documento.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DocumentSet {
-    /// Título, quando presente.
+    /// Formato de entrada declarado/validado.
+    pub source_format: DocumentSourceFormat,
+    /// Título, quando presente e permitido pela política.
     pub title: Option<Box<str>>,
-    /// Idioma, quando presente.
+    /// Idioma, quando presente e permitido pela política.
     pub language: Option<Box<str>>,
     /// Páginas estimadas/observadas.
     pub page_count: Option<u32>,
+    /// Perfil PDF alvo, em token estável (ex.: `pdfa-2b`), quando houver saída PDF.
+    pub pdf_profile: Option<Box<str>>,
+    /// Tratamento de metadados embutidos na receita.
+    pub metadata_handling: MetadataHandling,
     /// Formatos gerados.
     pub formats: Vec<DocumentFormat>,
 }

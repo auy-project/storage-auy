@@ -7,6 +7,7 @@
 use std::pin::Pin;
 use std::task::{Context, Poll};
 
+use commons_auy::auy_trace;
 use futures_core::Stream;
 use rustix::fs::{Dir, FileType};
 
@@ -28,9 +29,11 @@ impl Stream for VecList {
 }
 
 pub(crate) fn list_stream(inner: &DiskInner, query: &BackendList) -> ListStream<'static> {
-    let items = list_inner(inner, query);
-    Box::pin(VecList {
-        items: items.into_iter(),
+    auy_trace!(internal, "storage", "storage.disk.list_stream", {
+        let items = list_inner(inner, query);
+        Box::pin(VecList {
+            items: items.into_iter(),
+        })
     })
 }
 

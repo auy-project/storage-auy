@@ -13,16 +13,17 @@
 use crate::digest_config::DigestLimits;
 use crate::digest_error::DigestError;
 use crate::digest_hash::Fingerprint;
+use crate::digest_media::hash_output;
 use crate::digest_presentation::{
-    AudioContainer, AudioSet, AudioVariant, DigestPlan, PlanVariant, PresentationMetadata,
-    RecipeExecution, ValidationReport,
+    AudioContainer, AudioSet, AudioVariant, DigestPlan, MetadataHandling, PlanVariant,
+    PresentationMetadata, RecipeExecution, ValidationReport,
 };
 use crate::digest_recipe::RecipeDescriptor;
 use crate::digest_worker::DigestWorker;
 use crate::digest_workspace::Workspace;
 
 use self::media::{
-    audio_output_spec, built_output, encode_container, hash_output, plan_variant, probe_duration,
+    audio_output_spec, built_output, encode_container, plan_variant, probe_duration,
 };
 
 #[cfg(feature = "digest-ai-transcribe")]
@@ -98,21 +99,23 @@ impl AudioRecipe {
         max_duration_ms: u64,
         metadata_policy: AudioMetadataPolicy,
     ) -> Result<Self, DigestError> {
-        let recipe = Self {
-            containers: containers.to_vec(),
-            sample_rate,
-            channels,
-            bitrate_kbps,
-            vbr,
-            max_duration_ms,
-            metadata_policy,
-            #[cfg(feature = "digest-ai-transcribe")]
-            transcription: None,
-            #[cfg(feature = "digest-ai-transcribe")]
-            transcript_formats: Vec::new(),
-        };
-        validate_recipe(&recipe)?;
-        Ok(recipe)
+        traced_sync!(public, "storage", "storage.digest.audio.recipe", {
+            let recipe = Self {
+                containers: containers.to_vec(),
+                sample_rate,
+                channels,
+                bitrate_kbps,
+                vbr,
+                max_duration_ms,
+                metadata_policy,
+                #[cfg(feature = "digest-ai-transcribe")]
+                transcription: None,
+                #[cfg(feature = "digest-ai-transcribe")]
+                transcript_formats: Vec::new(),
+            };
+            validate_recipe(&recipe)?;
+            Ok(recipe)
+        })
     }
 }
 
@@ -176,6 +179,12 @@ fn validate_recipe(recipe: &AudioRecipe) -> Result<(), DigestError> {
 }
 
 pub(crate) fn descriptor(recipe: &AudioRecipe) -> RecipeDescriptor {
+    commons_auy::auy_trace!(internal, "storage", "storage.digest.audio.descriptor", {
+        descriptor_inner(recipe)
+    })
+}
+
+fn descriptor_inner(recipe: &AudioRecipe) -> RecipeDescriptor {
     let mut fp = Fingerprint::new("storage.digest.recipe.audio.v1");
     fp.write_u32(1);
     fp.write_u32(u32::try_from(recipe.containers.len()).unwrap_or(u32::MAX));
@@ -213,6 +222,15 @@ pub(crate) fn plan_variants(
     recipe: &AudioRecipe,
     limits: &DigestLimits,
 ) -> Result<Vec<PlanVariant>, DigestError> {
+    commons_auy::auy_trace_result!(internal, "storage", "storage.digest.audio.plan", {
+        plan_variants_inner(recipe, limits)
+    })
+}
+
+fn plan_variants_inner(
+    recipe: &AudioRecipe,
+    limits: &DigestLimits,
+) -> Result<Vec<PlanVariant>, DigestError> {
     validate_recipe(recipe)?;
     let mut planned = Vec::new();
     for container in &recipe.containers {
@@ -233,11 +251,22 @@ pub(crate) fn plan_variants(
     Ok(planned)
 }
 
+pub(crate) async fn execute(
+    worker: &DigestWorker,
+    recipe: &AudioRecipe,
+    plan: &DigestPlan,
+    workspace: &Workspace,
+) -> Result<RecipeExecution, DigestError> {
+    commons_auy::auy_trace_result!(internal, "storage", "storage.digest.audio.execute", {
+        execute_inner(worker, recipe, plan, workspace).await
+    })
+}
+
 #[allow(
     clippy::too_many_lines,
     reason = "orquestração sequencial de probe, encode, transcrição e metadados puros"
 )]
-pub(crate) async fn execute(
+async fn execute_inner(
     worker: &DigestWorker,
     recipe: &AudioRecipe,
     plan: &DigestPlan,
@@ -301,6 +330,10 @@ pub(crate) async fn execute(
         outputs,
         presentation: PresentationMetadata::Audio(AudioSet {
             duration_ms,
+            metadata_handling: match recipe.metadata_policy {
+                AudioMetadataPolicy::Strip => MetadataHandling::Stripped,
+                AudioMetadataPolicy::Preserve => MetadataHandling::Preserved,
+            },
             variants,
             tracks,
         }),
@@ -313,6 +346,18 @@ pub(crate) async fn execute(
 
 #[cfg(feature = "digest-ai-transcribe")]
 async fn run_transcription(
+    worker: &DigestWorker,
+    recipe: &AudioRecipe,
+    duration_ms: u64,
+    workspace: &Workspace,
+) -> Result<(Vec<BuiltOutput>, Vec<MediaTrack>, Vec<DigestWarning>), DigestError> {
+    commons_auy::auy_trace_result!(internal, "storage", "storage.digest.audio.transcribe", {
+        run_transcription_inner(worker, recipe, duration_ms, workspace).await
+    })
+}
+
+#[cfg(feature = "digest-ai-transcribe")]
+async fn run_transcription_inner(
     worker: &DigestWorker,
     recipe: &AudioRecipe,
     duration_ms: u64,

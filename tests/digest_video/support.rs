@@ -466,3 +466,8 @@ pub(super) fn video_set(outcome: &DigestOutcome) -> &VideoSet {
     };
     set.expect("presentation deve ser Video")
 }
+
+pub(super) fn assert_handling_and_variants(set: &VideoSet, handling: &str, variants: usize) {
+    assert_eq!(set.metadata_handling.as_str(), handling);
+    assert_eq!(set.variants.len(), variants);
+}

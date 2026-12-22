@@ -219,9 +219,11 @@ o que o root precisa:
   webp_quality, jpeg_quality, quality_threshold_millis, max_pixels, max_frames, strip_metadata,
   normalize_orientation })?` permite política própria. Sem upscale; JPEG só com fallback
   explícito; SVG/HTML/JS/truncado e origem acima de pixels/frames falham; `presentation` traz
-  `ImageSet`/variantes com dimensões e relatório de qualidade (métrica, limiar, aprovação).
+  `ImageSet` com dimensões, `source_format` (detectado pelos bytes, nunca a extensão),
+  `metadata_handling` (`stripped`/`preserved`) e relatório de qualidade (métrica, limiar,
+  aprovação). Nunca expõe EXIF/XMP/GPS cru nem HTML.
 - **Áudio (`digest-audio` + `digest-ai-transcribe`)**: `AudioRecipe` explícita escolhe container
-  Ogg/WebM Opus e política de metadata; transcrição é opcional, requer provider configurado e usa
+  Ogg/WebM Opus e política de metadata (`metadata_handling` no `AudioSet`); transcrição é opcional, requer provider configurado e usa
   rede somente com política explícita. Sem provider, `NotConfigured`/erro honesto; VTT é escapado
   e validado; nenhum PII/prompt/transcript em log. A transcrição é best-effort ou `Require`
   conforme política explícita.
@@ -229,17 +231,30 @@ o que o root precisa:
   explícita (`EncryptedInputPolicy`, remoção de conteúdo ativo, max páginas); Ghostscript roda em
   sandbox. Validação externa (`verapdf`/validador configurado) é separada: sem validador, o
   resultado é `Unverified`/`ValidationFailed`, nunca "conforme". Sem rasterização/OCR silenciosa.
+  `DocumentSet` traz `source_format = pdf`, `pdf_profile` (token estável, ex.: `pdfa-2b`),
+  `metadata_handling = not_controlled` e apenas título/idioma de apresentação; DocInfo/XMP crus
+  não são expostos e as limitações ficam em `ValidationReport`.
 - **Planilhas (`digest-sheets`)**: `SpreadsheetRecipe` explícita (formato, CSV policy, HTML);
   fórmulas não são executadas; CSV é RFC 4180 UTF-8 com policy de injeção explícita; HTML é
   renderizado com `html-auy` (tabela semântica, cabeçalhos/escopo, região focável, labels).
-  Macros VBA rejeitadas; limites de abas/linhas/colunas/células/tamanho.
+  Macros VBA rejeitadas; limites de abas/linhas/colunas/células/tamanho. `TableSet.source_format`
+  é `xlsx`/`ods` detectado pelo container ZIP, não pela extensão.
 - **Vídeo (`digest-video`)**: `VideoRecipe` explícita escolhe `VideoProfile` (WebM/AV1+Opus e/ou
   MP4/H.264+AAC), CRF/bitrate, poster opcional, limites de duração/frames/pixels e política de
   legendas/transcrição (`SubtitlePolicy`); sem upscale; WebVTT sanitizado e validado.
+  `VideoSet.metadata_handling` distingue `stripped` de `preserved`.
 - **Documentos (`digest-docs`)**: `DocumentRecipe` exige `DocumentInputFormat`, lista explícita de
   `DocumentOutput` (Markdown/HTML/PDF/DOCX/ODT), título/idioma, strip/sanitize e tetos; conversão
-  por ferramenta configurada e HTML sanitizado server-side (sem script/on*/`javascript:`/`data:`),
-  com headings/idioma/alt segundo política. `Unverified` para conformidade não validada.
+  externa em sandbox e HTML sanitizado server-side (sem script/on*/`javascript:`/`data:`), com
+  headings/idioma/alt segundo política; `Unverified` para conformidade não validada.
+  `DocumentSet` expõe `source_format`, `pdf_profile` quando há saída PDF e `metadata_handling`:
+  `stripped`/`preserved` em caminhos puros e `best_effort` quando uma saída externa impede
+  prometer remoção completa.
+- **Metadados de apresentação (todos os tipos)**: somente allowlist fechada — `source_format`,
+  `metadata_handling` (`stripped`/`best_effort`/`preserved`/`not_controlled`), `pdf_profile`,
+  dimensões/duração/abas/faixas/qualidade. Metadados brutos/PII (EXIF/GPS/XMP/tags/container,
+  nomes internos de ZIP, propriedades de planilha) nunca entram no outcome; o root decide o que
+  projetar. Enums são `#[non_exhaustive]` e têm `as_str` estável (ADR 0019).
 - **ZIP (`digest-zip`)**: `ArchiveRecipe`/`ArchivePolicy` explícitos (limites de entradas/bytes/
   razão/profundidade, política de cifra `Reject`/`SkipWithReport`, aninhamento); parser em
   processo bounded, sem executar entradas, rejeitando traversal/absoluto/symlink/duplicatas;
@@ -298,7 +313,7 @@ let storage = Storage::new(Arc::new(backend), storage_limits);
 | HTML/IA | sanitização server-side, sem rede/IA por padrão, sem HTML/JS no storage | revisão AT/navegador e provedor IA real `not_run` |
 | PDF/Office | perfis/validação explícitos; `Unverified` honesto | `verapdf`/PDF-UA real, LibreOffice real e compatibilidade Office `not_run`/ignorada |
 | ZIP/senha | parser bounded; AES-256 compatível; senha opaca | decifração ZIP hostil fora; ZIP não é at-rest |
-| At-rest | AEAD/chunk/AAD/rotação/PRF de nome | S3 real e benchmark overhead `not_run`; bufferiza até `max_object_size` |
+| At-rest | AEAD/chunk/AAD/rotação/PRF de nome | S3 real `not_run`; benchmark de overhead do núcleo/memória em `docs/evidence/overhead.md`, at-rest sem benchmark; bufferiza até `max_object_size` |
 | Ferramentas | versão/licença/opções em ADR 0008–0015 | paths/versões/hashes são configuração do root/ambiente |
 
 ## 11. Testes e verificação
@@ -307,6 +322,10 @@ let storage = Storage::new(Arc::new(backend), storage_limits);
 ./tools/verify.sh        # fmt, clippy all/min, doc, tests all/min, UI core+digest, features 15, isolation, package dry-run
 cargo test --locked --all-features --test digest_image   # exemplos por fatia: digest_{image,audio,pdf,sheets,video,docs,zip,code}
 cargo test --locked --all-features --test encrypt_at_rest --test digest_export
+cargo test --locked --all-features --test observability --test telemetry_timing \
+  --test telemetry_zero_cost --test telemetry_redaction --test telemetry_boundary
+cargo bench --locked --no-default-features --bench overhead   # evidência em docs/evidence/overhead.md
+cargo bench --locked --features memory --bench profile_ops
 ```
 
 Ferramentas reais que dependem do host ficam em testes `#[ignore]` (FFmpeg/ImageMagick/Ghostscript/

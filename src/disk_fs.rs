@@ -43,25 +43,27 @@ enum MissingDir {
 }
 
 pub(crate) fn open_inner(config: &DiskConfig) -> Result<DiskInner, Error> {
-    let missing = if config.create_missing {
-        MissingDir::Create
-    } else {
-        MissingDir::Deny
-    };
-    prepare_dir(&config.root, missing)?;
-    prepare_dir(&config.lock_dir, missing)?;
-    let root_fd = open_dir_path(&config.root)?;
-    let quarantine_fd = ensure_subdir(&root_fd, "quarantine", missing)?;
-    let ready_fd = ensure_subdir(&root_fd, "ready", missing)?;
-    let staging_fd = ensure_subdir(&root_fd, ".staging", missing)?;
-    let locks_fd = open_dir_path(&config.lock_dir)?;
-    Ok(DiskInner {
-        quarantine_fd,
-        ready_fd,
-        staging_fd,
-        locks_fd,
-        sync_on_commit: config.sync_on_commit,
-        buffer_bytes: config.buffer_bytes,
+    traced_sync!(internal, "storage", "storage.disk.fs.open_inner", {
+        let missing = if config.create_missing {
+            MissingDir::Create
+        } else {
+            MissingDir::Deny
+        };
+        prepare_dir(&config.root, missing)?;
+        prepare_dir(&config.lock_dir, missing)?;
+        let root_fd = open_dir_path(&config.root)?;
+        let quarantine_fd = ensure_subdir(&root_fd, "quarantine", missing)?;
+        let ready_fd = ensure_subdir(&root_fd, "ready", missing)?;
+        let staging_fd = ensure_subdir(&root_fd, ".staging", missing)?;
+        let locks_fd = open_dir_path(&config.lock_dir)?;
+        Ok(DiskInner {
+            quarantine_fd,
+            ready_fd,
+            staging_fd,
+            locks_fd,
+            sync_on_commit: config.sync_on_commit,
+            buffer_bytes: config.buffer_bytes,
+        })
     })
 }
 
@@ -158,20 +160,22 @@ pub(crate) fn hex_bytes(bytes: &[u8]) -> String {
 }
 
 pub(crate) fn lock_path(inner: &DiskInner, path: &ObjectPath) -> Result<File, Error> {
-    let digest = Sha256Hasher::digest(path.as_str().as_bytes());
-    let mut name = String::with_capacity(69);
-    name.push_str(&hex_bytes(&digest));
-    name.push_str(".lock");
-    let fd = openat(
-        &inner.locks_fd,
-        name.as_str(),
-        OFlags::WRONLY | OFlags::CREATE | OFlags::NOFOLLOW | OFlags::CLOEXEC,
-        Mode::from_raw_mode(0o600),
-    )
-    .map_err(map_fs_errno)?;
-    let file = File::from(fd);
-    FileExt::lock_exclusive(&file).map_err(Error::io)?;
-    Ok(file)
+    traced_sync!(internal, "storage", "storage.disk.fs.lock", {
+        let digest = Sha256Hasher::digest(path.as_str().as_bytes());
+        let mut name = String::with_capacity(69);
+        name.push_str(&hex_bytes(&digest));
+        name.push_str(".lock");
+        let fd = openat(
+            &inner.locks_fd,
+            name.as_str(),
+            OFlags::WRONLY | OFlags::CREATE | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+            Mode::from_raw_mode(0o600),
+        )
+        .map_err(map_fs_errno)?;
+        let file = File::from(fd);
+        FileExt::lock_exclusive(&file).map_err(Error::io)?;
+        Ok(file)
+    })
 }
 
 pub(crate) struct TempGuard {
@@ -195,21 +199,23 @@ impl Drop for TempGuard {
 }
 
 pub(crate) fn open_temp(inner: &Arc<DiskInner>) -> Result<(File, TempGuard), Error> {
-    let sequence = NEXT_TEMP.fetch_add(1, Ordering::Relaxed);
-    let name = format!("tmp-{}-{sequence}", std::process::id());
-    let fd = openat(
-        &inner.staging_fd,
-        name.as_str(),
-        OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC,
-        Mode::from_raw_mode(0o600),
-    )
-    .map_err(map_fs_errno)?;
-    let guard = TempGuard {
-        inner: Arc::clone(inner),
-        name,
-        dismissed: false,
-    };
-    Ok((File::from(fd), guard))
+    traced_sync!(internal, "storage", "storage.disk.fs.open_temp", {
+        let sequence = NEXT_TEMP.fetch_add(1, Ordering::Relaxed);
+        let name = format!("tmp-{}-{sequence}", std::process::id());
+        let fd = openat(
+            &inner.staging_fd,
+            name.as_str(),
+            OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+            Mode::from_raw_mode(0o600),
+        )
+        .map_err(map_fs_errno)?;
+        let guard = TempGuard {
+            inner: Arc::clone(inner),
+            name,
+            dismissed: false,
+        };
+        Ok((File::from(fd), guard))
+    })
 }
 
 pub(crate) fn temp_name(guard: &TempGuard) -> &str {

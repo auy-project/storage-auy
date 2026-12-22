@@ -55,6 +55,15 @@ pub(crate) struct DecodedHeader {
 
 /// Decodifica o prefixo fixo e valida tamanhos contra os limites do contrato.
 pub(crate) fn parse_prefix(fixed: &[u8]) -> Result<HeaderPrefix, Error> {
+    commons_auy::auy_trace_result!(
+        internal,
+        "storage",
+        "storage.disk.container.parse_prefix",
+        { parse_prefix_inner(fixed) }
+    )
+}
+
+fn parse_prefix_inner(fixed: &[u8]) -> Result<HeaderPrefix, Error> {
     if fixed.len() != FIXED_HEADER {
         return Err(Error::IntegrityMismatch);
     }
@@ -109,6 +118,16 @@ pub(crate) fn parse_rest(
     rest: &[u8],
     file_size: u64,
 ) -> Result<DecodedHeader, Error> {
+    commons_auy::auy_trace_result!(internal, "storage", "storage.disk.container.parse_rest", {
+        parse_rest_inner(prefix, rest, file_size)
+    })
+}
+
+fn parse_rest_inner(
+    prefix: &HeaderPrefix,
+    rest: &[u8],
+    file_size: u64,
+) -> Result<DecodedHeader, Error> {
     let expected_rest = prefix
         .path_len
         .checked_add(prefix.media_len)
@@ -155,6 +174,21 @@ pub(crate) fn parse_rest(
 
 /// Codifica o cabeçalho completo em ordem determinística.
 pub(crate) fn encode_header(
+    payload_size: u64,
+    digest: &Sha256,
+    path: &ObjectPath,
+    media_type: Option<&MediaType>,
+    metadata: &Metadata,
+) -> Result<Vec<u8>, Error> {
+    commons_auy::auy_trace_result!(
+        internal,
+        "storage",
+        "storage.disk.container.encode_header",
+        { encode_header_inner(payload_size, digest, path, media_type, metadata) }
+    )
+}
+
+fn encode_header_inner(
     payload_size: u64,
     digest: &Sha256,
     path: &ObjectPath,

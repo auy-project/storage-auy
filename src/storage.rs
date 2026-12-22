@@ -41,20 +41,22 @@ impl Storage {
         &self,
         path: &ObjectPath,
     ) -> Result<(BackendKey, BackendInfo, ObjectState), Error> {
-        self.limits.validate_path(path)?;
-        let quarantine_key = BackendKey::new(BackendArea::Quarantine, path.clone());
-        match self.backend.head(quarantine_key.clone()).await {
-            Ok(info) => Ok((quarantine_key, info, ObjectState::Quarantined)),
-            Err(Error::NotFound) => {
-                let ready_key = BackendKey::new(BackendArea::Ready, path.clone());
-                match self.backend.head(ready_key.clone()).await {
-                    Ok(info) => Ok((ready_key, info, ObjectState::Ready)),
-                    Err(Error::NotFound) => Err(Error::NotFound),
-                    Err(error) => Err(error),
+        traced_async!(internal, "storage", "storage.service.locate", {
+            self.limits.validate_path(path)?;
+            let quarantine_key = BackendKey::new(BackendArea::Quarantine, path.clone());
+            match self.backend.head(quarantine_key.clone()).await {
+                Ok(info) => Ok((quarantine_key, info, ObjectState::Quarantined)),
+                Err(Error::NotFound) => {
+                    let ready_key = BackendKey::new(BackendArea::Ready, path.clone());
+                    match self.backend.head(ready_key.clone()).await {
+                        Ok(info) => Ok((ready_key, info, ObjectState::Ready)),
+                        Err(Error::NotFound) => Err(Error::NotFound),
+                        Err(error) => Err(error),
+                    }
                 }
+                Err(error) => Err(error),
             }
-            Err(error) => Err(error),
-        }
+        })
     }
 
     pub(crate) fn object_info(

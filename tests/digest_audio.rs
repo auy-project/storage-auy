@@ -57,6 +57,10 @@ async fn audio_opus_recipe_outputs_selected_containers() {
     assert!(outcome.outputs[1].path.as_str().contains("webm-opus.webm"));
     let audio = audio_set(&outcome);
     assert_eq!(audio.duration_ms, 2_500);
+    assert_eq!(
+        audio.metadata_handling,
+        storage_auy::MetadataHandling::Stripped
+    );
     assert_eq!(audio.variants.len(), 2);
     assert_eq!(audio.variants[0].container, AudioContainer::OggOpus);
     assert_eq!(audio.variants[1].container, AudioContainer::WebmOpus);
@@ -190,6 +194,10 @@ async fn audio_metadata_policy_explicit() {
     assert_ne!(plan_strip.fingerprint(), plan_keep.fingerprint());
 
     let out_strip = run(&h.worker, &src, strip).await.expect("strip");
+    assert_eq!(
+        audio_set(&out_strip).metadata_handling,
+        storage_auy::MetadataHandling::Stripped
+    );
     let text =
         String::from_utf8(read_object(&h.worker, &out_strip.outputs[0].path).await).expect("utf8");
     assert!(text.contains("meta=stripped"));
@@ -197,6 +205,10 @@ async fn audio_metadata_policy_explicit() {
 
     let src_keep = source(&h.worker, "uploads/meta2.bin", &fixture("1.000", "")).await;
     let out_keep = run(&h.worker, &src_keep, keep).await.expect("preserve");
+    assert_eq!(
+        audio_set(&out_keep).metadata_handling,
+        storage_auy::MetadataHandling::Preserved
+    );
     let text_keep =
         String::from_utf8(read_object(&h.worker, &out_keep.outputs[0].path).await).expect("utf8");
     assert!(text_keep.contains("meta=kept"));

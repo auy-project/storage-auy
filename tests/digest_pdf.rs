@@ -277,6 +277,12 @@ async fn pdf_missing_alt_or_language_is_unverified_not_conformant() {
     assert!(joined.contains("Lang"));
     let set = document_set(&outcome).expect("DocumentSet");
     assert_eq!(set.formats, vec![DocumentFormat::Pdf]);
+    assert_eq!(set.source_format, storage_auy::DocumentSourceFormat::Pdf);
+    assert_eq!(set.pdf_profile.as_deref(), Some("pdf-ua-1"));
+    assert_eq!(
+        set.metadata_handling,
+        storage_auy::MetadataHandling::NotControlled
+    );
     assert_eq!(set.language, None);
 }
 
@@ -359,6 +365,12 @@ async fn pdf_output_quarantined() {
     assert_eq!(set.language.as_deref(), Some("pt-BR"));
     assert_eq!(set.page_count, Some(1));
     assert_eq!(set.formats, vec![DocumentFormat::Pdf]);
+    assert_eq!(set.source_format, storage_auy::DocumentSourceFormat::Pdf);
+    assert_eq!(set.pdf_profile.as_deref(), Some("pdfa-2b"));
+    assert_eq!(
+        set.metadata_handling,
+        storage_auy::MetadataHandling::NotControlled
+    );
     assert_eq!(outcome.validation.status, ValidationStatus::Unverified);
 }
 

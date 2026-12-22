@@ -123,6 +123,12 @@ impl ImageRecipe {
     ///
     /// Devolve [`DigestError::ConfigInvalid`] para qualquer campo fora do contrato.
     pub fn try_new(input: ImageRecipeInput) -> Result<Self, DigestError> {
+        commons_auy::auy_trace_result!(public, "storage", "storage.digest.image.recipe", {
+            Self::try_new_inner(input)
+        })
+    }
+
+    fn try_new_inner(input: ImageRecipeInput) -> Result<Self, DigestError> {
         let formats = validated_formats(&input.formats)?;
         let widths = validated_widths(&input.widths)?;
         let valid = input.avif_quality <= 100
@@ -256,6 +262,12 @@ fn validated_widths(raw: &[u32]) -> Result<Vec<u32>, DigestError> {
 }
 
 pub(crate) fn descriptor(recipe: &ImageRecipe) -> RecipeDescriptor {
+    commons_auy::auy_trace!(internal, "storage", "storage.digest.image.descriptor", {
+        descriptor_inner(recipe)
+    })
+}
+
+fn descriptor_inner(recipe: &ImageRecipe) -> RecipeDescriptor {
     let mut fp = Fingerprint::new("storage.digest.recipe.image.v1");
     fp.write_u32(u32::try_from(recipe.formats.len()).unwrap_or(u32::MAX));
     for format in &recipe.formats {
@@ -324,6 +336,15 @@ fn plan_variant(format: ImageFormat, width: u32) -> Result<PlanVariant, DigestEr
 }
 
 pub(crate) fn plan_variants(
+    recipe: &ImageRecipe,
+    limits: &DigestLimits,
+) -> Result<Vec<PlanVariant>, DigestError> {
+    commons_auy::auy_trace_result!(internal, "storage", "storage.digest.image.plan", {
+        plan_variants_inner(recipe, limits)
+    })
+}
+
+fn plan_variants_inner(
     recipe: &ImageRecipe,
     limits: &DigestLimits,
 ) -> Result<Vec<PlanVariant>, DigestError> {

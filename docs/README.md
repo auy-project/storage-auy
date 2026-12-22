@@ -1,8 +1,9 @@
 # storage-auy — mapa da documentação
 
 > **Estado:** índice; não é contrato. A autoridade do módulo é `MODULE.md`; em conflito,
-> `MODULE.md` vence este índice e os documentos derivados. Versão `0.2.0`; etapas 0–5
-> implementadas; C3/L2/E1, extensões opcionais em features desligadas por padrão.
+> `MODULE.md` vence este índice e os documentos derivados. Versão `0.3.0`; etapas 0–7
+> implementadas localmente (publicação pendente de autorização); C3/L2/E1, extensões opcionais
+> em features desligadas por padrão.
 
 ## Ordem de leitura
 
@@ -56,8 +57,9 @@ etapa 0; `design/` permanece plano histórico e as decisões vigentes estão em 
 
 ## Estado e evidência
 
-- [`adr/README.md`](adr/README.md) — ADRs 0000–0018 (núcleo, at-rest/exportação, receitas de digestão,
-  contagem PDF fail-closed e promoção idempotente de derivados).
+- [`adr/README.md`](adr/README.md) — ADRs 0000–0020 (núcleo, at-rest/exportação, receitas de
+  digestão, contagem PDF fail-closed, promoção idempotente, metadados de apresentação e
+  rastreamento/cobertura de instrumentação).
 - [`ops/runbook.md`](ops/runbook.md) e [`ops/telemetria.md`](ops/telemetria.md) — operação/telemetria.
 - [`evidence/README.md`](evidence/README.md) — gates medidos e `not_run` explícitos.
 - [`usage/README.md`](usage/README.md) — uso das features atuais, incluindo a etapa 5.

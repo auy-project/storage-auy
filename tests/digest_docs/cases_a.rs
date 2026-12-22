@@ -258,8 +258,14 @@ pub(super) async fn docs_html_has_title_lang_headings_and_alt_policy() {
         PresentationMetadata::Document(_)
     ));
     if let PresentationMetadata::Document(set) = outcome.presentation {
+        assert_eq!(set.source_format, storage_auy::DocumentSourceFormat::Html);
+        assert_eq!(
+            set.metadata_handling,
+            storage_auy::MetadataHandling::Stripped
+        );
         assert!(set.title.is_none());
         assert!(set.language.is_none());
+        assert!(set.pdf_profile.is_none());
     }
 }
 

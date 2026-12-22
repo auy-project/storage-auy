@@ -28,6 +28,18 @@ pub(super) async fn run_libreoffice(
     infilter: Option<&str>,
     max_bytes: u64,
 ) -> Result<Vec<u8>, DigestError> {
+    commons_auy::auy_trace_result!(internal, "storage", "storage.digest.docs.tool", {
+        run_libreoffice_inner(worker, workspace, target, infilter, max_bytes).await
+    })
+}
+
+async fn run_libreoffice_inner(
+    worker: &DigestWorker,
+    workspace: &Workspace,
+    target: ToolTarget,
+    infilter: Option<&str>,
+    max_bytes: u64,
+) -> Result<Vec<u8>, DigestError> {
     ensure_out_dir(workspace)?;
     let infilter_arg = infilter.map(|value| format!("--infilter={value}"));
     let mut args: Vec<&str> = vec![
@@ -66,6 +78,17 @@ pub(super) fn ensure_out_dir(workspace: &Workspace) -> Result<(), DigestError> {
 }
 
 pub(super) async fn validate_pdf(
+    worker: &DigestWorker,
+    workspace: &Workspace,
+    profile: PdfProfile,
+    validation: &mut ValidationReport,
+) -> Result<(), DigestError> {
+    commons_auy::auy_trace_result!(internal, "storage", "storage.digest.docs.validate", {
+        validate_pdf_inner(worker, workspace, profile, validation).await
+    })
+}
+
+async fn validate_pdf_inner(
     worker: &DigestWorker,
     workspace: &Workspace,
     profile: PdfProfile,

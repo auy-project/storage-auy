@@ -48,6 +48,17 @@ pub(super) fn extract(
     workspace: &Workspace,
     media: &MediaType,
 ) -> Result<Extraction, DigestError> {
+    commons_auy::auy_trace_result!(internal, "storage", "storage.digest.zip.extract", {
+        extract_inner(policy, limits, workspace, media)
+    })
+}
+
+fn extract_inner(
+    policy: &ArchivePolicy,
+    limits: &DigestLimits,
+    workspace: &Workspace,
+    media: &MediaType,
+) -> Result<Extraction, DigestError> {
     let file = workspace.open_input()?;
     let metadata = file.metadata().map_err(DigestError::io)?;
     if metadata.len() > limits.max_input_bytes() {

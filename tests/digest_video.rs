@@ -28,8 +28,9 @@ use storage_auy::digest::{
 };
 
 use support::{
-    FakeFfmpeg, LimitsCfg, ProbeConfig, ProbeMode, RecipeArgs, Setup, base_limits, base_recipe,
-    base_setup, put_source, setup, setup_missing_wrapper, setup_with, video_fixture, video_set,
+    FakeFfmpeg, LimitsCfg, ProbeConfig, ProbeMode, RecipeArgs, Setup, assert_handling_and_variants,
+    base_limits, base_recipe, base_setup, put_source, setup, setup_missing_wrapper, setup_with,
+    video_fixture, video_set,
 };
 
 #[tokio::test]
@@ -38,7 +39,7 @@ async fn video_outputs_selected_profiles_and_no_upscale() {
     let outcome = execute(&harness, base_recipe()).await.expect("webm");
     let set = video_set(&outcome);
     assert_eq!((set.source_width, set.source_height), (640, 360));
-    assert_eq!(set.variants.len(), 1);
+    assert_handling_and_variants(set, "stripped", 1);
     let video = &set.variants[0];
     assert_eq!(video.variant.as_ref(), "webm-av1-opus");
     assert_eq!(video.container, VideoContainer::WebmAv1Opus);
@@ -65,7 +66,7 @@ async fn video_outputs_selected_profiles_and_no_upscale() {
     .expect("receita");
     let outcome = execute(&downscale, recipe).await.expect("dois perfis");
     let set = video_set(&outcome);
-    assert_eq!(set.variants.len(), 2);
+    assert_handling_and_variants(set, "preserved", 2);
     assert!(
         set.variants
             .iter()

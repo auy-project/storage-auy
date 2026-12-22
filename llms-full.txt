@@ -3,9 +3,10 @@
 ## Identidade e estado
 
 - Módulo MAIA `storage`, token `object`, owner `auy-storage`, `adoption: critical`.
-- Versão `0.2.0` (tag `v0.2.0`); etapas 0–5 implementadas (contrato/provas, portas/memória,
-  URLs/AEAD, disco/S3, `digest-*`, `encrypt-at-rest`, `digest-password-export`); etapas 6–7 são
-  planos históricos em `docs/design/13` e `docs/design/14`.
+- Versão `0.3.0` (tag `v0.3.0` pelo owner/CI); etapas 0–5
+  implementadas (contrato/provas, portas/memória, URLs/AEAD, disco/S3, `digest-*`,
+  `encrypt-at-rest`, `digest-password-export`); etapas 6–7 são planos históricos em
+  `docs/design/13` e `docs/design/14`.
 - Gate: `./tools/verify.sh` (catálogo com `pass|fail|not_run`); `--strict` promove `not_run` a
   falha. `python3 tools/gen_boundaries.py --check`; `bash tools/check_instrumentation.sh --self-test`.
 
@@ -29,6 +30,11 @@
   `ImageRecipe`, `AudioRecipe`, `PdfRecipe`, `SpreadsheetRecipe`, `VideoRecipe`, `DocumentRecipe`,
   `ArchiveRecipe`, `CodeRecipe`, `PasswordExportRecipe`; `EncryptedBackend`/`EncryptedConfig`/
   `EncryptedKeyring`; senha opaca `ExportPassword`; `DigestWorker::promote_outputs(&outcome)`.
+- Apresentação (`DigestOutcome.presentation`, ADR 0019): `MetadataHandling`
+  (`stripped|best_effort|preserved|not_controlled`), `ImageSourceFormat`, `TableSourceFormat`,
+  `DocumentSourceFormat`; `source_format` em `ImageSet`/`TableSet`/`DocumentSet`,
+  `metadata_handling` em `ImageSet`/`AudioSet`/`VideoSet`/`DocumentSet`, `pdf_profile` em
+  `DocumentSet`; allowlist fechada, sem metadados crus/PII e sem HTML.
 
 ## Invariantes (resumo; detalhe em MODULE.md)
 
@@ -60,7 +66,13 @@ path/argv/segredo; `Display`/`Debug` redigem entradas sensíveis.
 ## Observabilidade e fronteira
 
 - Spans via `commons_auy` (`auy-storage`, `auy-storage.internal`), módulo `"storage"`, sem
-  argumentos; allowlist fechada; sem subscriber/OTEL no crate.
+  argumentos; allowlist fechada; sem subscriber/OTEL no crate. Corpos com `?`/`return` usam
+  `traced_sync!`/`traced_async!`/`traced_value_sync!` para garantir `exit` com `outcome=err`
+  (ADR 0020); `required_ops` cobre 189 operações.
+- Testes de captura/tempo/custo-zero/redação/fronteira: `tests/observability.rs`,
+  `tests/telemetry_timing.rs`, `tests/telemetry_zero_cost.rs`, `tests/telemetry_redaction.rs`,
+  `tests/telemetry_boundary.rs`; overhead/perfil em `docs/evidence/overhead.md` (metas ≤3% não
+  atingidas com `DEBUG` ativo; manter captura desligada por padrão).
 - HTTP/streaming/cache/CSP/agent/MCP/protobuf/confirmação ficam no root/`router-auy`.
 - Ferramentas externas rodam em sandbox fail-closed; `DigestOutcome.presentation` é dado puro;
   `Unverified`/`ValidationFailed` nunca viram conformidade.

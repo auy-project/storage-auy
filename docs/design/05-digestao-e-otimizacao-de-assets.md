@@ -154,15 +154,22 @@ não altera o contrato do storage. A base de apresentação segue `optimize-imag
 `responsive-table`, `sanitize-untrusted-html` e `lazy-load-video-and-audio` do
 `modern-web-guidance`, além de WCAG 2.2 AA/HTML semântico:
 
-- `ImageSet { source_width, source_height, aspect_ratio, variants }` com `ImageVariant { path,
-  format, width, height, bytes, digest?, quality_report }`; `quality_report` registra métrica
-  (SSIM/Butteraugli/equivalente), valor, limite e aprovação.
-- `AudioSet`/`VideoSet`: duração, container/codecs, dimensões do vídeo, `poster`, `tracks:
-  MediaTrack[]` (`kind=captions|transcript`, `language`, `label`, `default`, `path`, `sanitized`)
-  e política/status de transcrição. Texto de IA/OCR é dado não confiável.
-- `TableSet { sheets }` com `TableSheet { caption, language, rows, cols, truncated, chunked,
-  path }`; `CodeSet { language, title, line_count, truncated, path }`; `DocumentSet { format,
-  title, language, pages?, sanitized, validation, path }`.
+- `ImageSet { source_width, source_height, source_format, metadata_handling, variants,
+  quality_reports }` com `ImageVariant { variant, format, width, height, bytes, path, media_type }`;
+  `source_format` vem dos bytes/`ffprobe`; `quality_reports` registram métrica (SSIM/equivalente),
+  valor, limiar e aprovação.
+- `AudioSet { duration_ms, metadata_handling, variants, tracks }` e
+  `VideoSet { source_width, source_height, duration_ms, metadata_handling, variants, tracks,
+  poster }`; `MediaTrack` distingue legenda/transcrição com idioma, rótulo e path sanitizado.
+  Texto de IA/OCR é dado não confiável.
+- `TableSet { source_format, language, sheets }` com `TableSheet { name, rows, columns,
+  truncated, variants }`; `CodeSet { language, title, line_count, truncated, path }`;
+  `DocumentSet { source_format, title, language, page_count, pdf_profile, metadata_handling,
+  formats }`, com validação/limitações em `ValidationReport`.
+- Allowlist de apresentação (`MetadataHandling`, `ImageSourceFormat`, `TableSourceFormat`,
+  `DocumentSourceFormat`; ADR 0019): formato real/declarado e política de metadados sem expor
+  EXIF/XMP/GPS, DocInfo/XMP, tags/container ou nomes internos; enums `#[non_exhaustive]` com
+  `as_str` estável. O root decide o que projetar em JSON/UI; HTML continua fora do worker.
 
 Regras de consumo (root/template; não storage):
 

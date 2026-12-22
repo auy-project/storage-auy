@@ -5,7 +5,7 @@ description: >
   AEAD capability URLs in Rust. Covers limits, backends (memory/disk/S3), redaction and tests.
   Load when writing, reviewing or operating storage-auy code.
 category: rust
-version: "0.2.0"
+version: "0.3.0"
 tags: [rust, storage, quarantine, signed-url, s3, disk]
 license: "MIT OR Apache-2.0"
 ---
@@ -30,8 +30,9 @@ O sinal é `./tools/verify.sh`.
   pertencem ao root/`router-auy`.
 - Disco confinado: `rustix` `openat`+`NOFOLLOW`, arquivo hash-flat em `quarantine/`/`ready/`,
   staging com `DropGuard`, commit por `renameat` sob lock `fs2`; nunca `unsafe`.
-- Toda operação nomeada emite `auy_trace!`/`auy_trace_result!` com módulo `"storage"` e alvo
-  `public`/`internal`; sem argumentos, sem subscriber na biblioteca.
+- Toda operação nomeada emite `auy_trace!`/`auy_trace_result!` (ou `traced_sync!`/`traced_async!`/
+  `traced_value_sync!` quando o corpo tem `?`/`return`; ADR 0020) com módulo `"storage"` e alvo
+  `public`/`internal`; sem argumentos, sem subscriber na biblioteca; 189 ops no gate estrutural.
 
 ## Fluxo
 
@@ -54,6 +55,10 @@ O sinal é `./tools/verify.sh`.
 - Ferramentas externas rodam em sandbox fail-closed (wrapper/binário com SHA-256 e versão
   conferidos, `env_clear`, argv fixo, rede negada, timeout/kill de grupo); `DigestOutcome.presentation`
   é dado puro e `Unverified`/`ValidationFailed` nunca viram conforme.
+- `PresentationMetadata` expõe só allowlist por tipo: `source_format` (`ImageSourceFormat`,
+  `TableSourceFormat`, `DocumentSourceFormat`), `metadata_handling` (`MetadataHandling`) e
+  `pdf_profile`; nunca metadado cru (EXIF/XMP/GPS, DocInfo/XMP, nomes internos). PDF é
+  `not_controlled`; conversão externa com strip pedido é `best_effort` (ADR 0019).
 - `PdfRecipe::max_pages` conta `/Type/Page` tolerando whitespace, ignora `/Pages`/lookalikes e
   falha fechado com `LimitExceeded` quando a saída não tem contagem observável (ADR 0017).
 - `encrypt-at-rest` é independente do digest; senha ZIP é opaca e não substitui at-rest.

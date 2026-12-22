@@ -28,6 +28,12 @@ pub(super) fn parse_cues(
     duration_ms: u64,
     max_chars: u32,
 ) -> Result<Vec<Cue>, DigestError> {
+    commons_auy::auy_trace_result!(internal, "storage", "storage.digest.transcribe.parse", {
+        parse_cues_inner(raw, duration_ms, max_chars)
+    })
+}
+
+fn parse_cues_inner(raw: &str, duration_ms: u64, max_chars: u32) -> Result<Vec<Cue>, DigestError> {
     let mut normalized = raw.replace("\r\n", "\n").replace('\r', "\n");
     let result = {
         let stripped = normalized.strip_prefix('\u{feff}').unwrap_or(&normalized);
@@ -265,6 +271,12 @@ fn truncate_chars(raw: &str, limit: usize) -> &str {
 
 /// Renderiza os cues no formato pedido, sempre a partir do texto já sanitizado.
 pub(super) fn render(format: CaptionFormat, cues: &[Cue]) -> String {
+    commons_auy::auy_trace!(internal, "storage", "storage.digest.transcribe.render", {
+        render_inner(format, cues)
+    })
+}
+
+fn render_inner(format: CaptionFormat, cues: &[Cue]) -> String {
     match format {
         CaptionFormat::Vtt => render_vtt(cues),
         CaptionFormat::Srt => render_srt(cues),

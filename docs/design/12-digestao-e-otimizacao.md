@@ -31,6 +31,13 @@ auth, scanner, confirmação e publicação.
   quality report, caption/idioma/truncamento); o root/template emite `<picture>`, `srcset`/
   `sizes`, `<video>`/`<track>`, tabela responsiva e HTML estático. Nada de HTML no worker/storage;
   `sizes`, LCP, `alt`, `loading`/`fetchpriority` pertencem à página.
+- **Allowlist de metadados de apresentação (ADR 0019):** `source_format` (`ImageSourceFormat`
+  detectado por bytes/`ffprobe`, `TableSourceFormat` pelo container, `DocumentSourceFormat`
+  declarado/validado), `metadata_handling` (`MetadataHandling`: `stripped`/`best_effort`/
+  `preserved`/`not_controlled`) e `pdf_profile` em token estável. Nunca entram no outcome
+  EXIF/GPS/XMP/tags/container, DocInfo/XMP crus, nomes internos de ZIP ou propriedades de
+  planilha; PDF é `not_controlled` (só título/idioma e `ValidationReport`), conversão externa com
+  remoção pedida é `best_effort`, e caminhos puros distinguem `stripped`/`preserved`.
 - **Rust/unsafe:** `#![forbid(unsafe_code)]`; sem `unwrap`/`expect`/panic/índice/cast; codecs via
   ferramenta externa ou biblioteca segura; se exigir FFI/`pre_exec`, wrapper/processo externo ou
   crate/worker separado com ADR. `DigestWorker` async usa `tokio::process`/`spawn_blocking`,
@@ -181,9 +188,10 @@ auth, scanner, confirmação e publicação.
   formatos), path server-generated; `ImageRecipe::mobile_to_2k()` documenta o preset, não é
   `Default`. Decoder/encoder via biblioteca ou ferramenta externa configurada (ADR); leitura em
   stream/arquivo temporário sem nome original.
-- `PresentationMetadata::Image(ImageSet)`: dimensões/aspect ratio por variante, formato, bytes,
-  digest, `quality_report` (métrica SSIM/Butteraugli/equivalente, valor, limite, aprovação) e
-  `source_width`/`source_height`; nenhum HTML/sizes/LCP decidido no worker. O consumidor
+- `PresentationMetadata::Image(ImageSet)`: `source_width`/`source_height`, `source_format`
+  (bytes/`ffprobe`), `metadata_handling` (`stripped`/`preserved`), variantes com formato,
+  dimensões, bytes, path, media type e `quality_reports` (métrica SSIM/equivalente, valor, limite,
+  aprovação); nenhum EXIF/XMP/GPS cru, HTML/sizes/LCP decidido no worker. O consumidor
   (root/template) usa `srcset`/`sizes`/`<picture>`/`width`/`height`; fallback JPEG só se explícito.
 - Segurança: allowlist raster (PNG/JPEG/WebP/AVIF/GIF com limite de frames), rejeita SVG/HTML/JS;
   limite de pixels/dimensão/frames/memória e timeout; imagem truncada/bomba → `digest.limit_exceeded`/
@@ -245,9 +253,11 @@ auth, scanner, confirmação e publicação.
   artefato/versão do validador registrado. PDF/UA não é "garantido" por conversão: só se prova
   com validador e fixture; sem validador = `not_run`/`unverified`, nunca verde implícito.
 - **Limite de acessibilidade:** validação não prova título/idioma/alt text/ordem de leitura;
-  `DocumentSet`/manifesto registram `title`, `language`, `validation` e limitações; quando a
-  entrada não fornece alt/estrutura, marcar `unverified` e documentar; OCR não inventa alt;
-  não anunciar “PDF/UA conforme” só pelo exit code do validador.
+  `DocumentSet`/manifesto registram `title`, `language`, `source_format`, `pdf_profile` (token
+  estável, ex.: `pdfa-2b`), `metadata_handling = not_controlled` e validação/limitações em
+  `ValidationReport`; DocInfo/XMP crus não são expostos; quando a entrada não fornece
+  alt/estrutura, marcar `unverified` e documentar; OCR não inventa alt; não anunciar
+  “PDF/UA conforme” só pelo exit code do validador.
 - Testes: `pdf_profiles_require_explicit_choice`, `pdf_removes_active_content_and_embeds`,
   `pdf_encrypted_input_policy_explicit`, `pdf_validation_result_recorded_and_unverified_blocks_claim`,
   `pdf_missing_alt_or_language_is_unverified_not_conformant`,
@@ -266,7 +276,8 @@ auth, scanner, confirmação e publicação.
   paths/nomes server-generated; parser de planilha em biblioteca/ferramenta sem shell/rede.
 - Tabela responsiva/acessível: wrapper `role="region"` + `aria-labelledby` + `tabindex="0"`,
   cabeçalhos sticky, adaptação por `@container`/layout empilhado com rótulos acessíveis,
-  preservação de `rowspan`/`colspan`/unidades/cabeçalhos de linha; `TableSet` com caption,
+  preservação de `rowspan`/`colspan`/unidades/cabeçalhos de linha; `TableSet` com `source_format`
+  (`xlsx`/`ods` detectado pelo container), caption,
   idioma, linhas/colunas, truncamento/chunking; limites de tamanho (tabela grande divide ou
   rejeita); CSV não é equivalente acessível; testar teclado/leitor de tela.
 - Segurança/acessibilidade: rejeitar formatos com macro (`xlsm` etc.); não executar fórmulas,

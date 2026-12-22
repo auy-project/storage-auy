@@ -451,6 +451,12 @@ impl Sanitizer {
 }
 
 pub(crate) fn sanitize_html(input: &str, links: LinkPolicy) -> SanitizedDocument {
+    commons_auy::auy_trace!(internal, "storage", "storage.digest.docs.sanitize_html", {
+        sanitize_html_inner(input, links)
+    })
+}
+
+fn sanitize_html_inner(input: &str, links: LinkPolicy) -> SanitizedDocument {
     let mut sanitizer = Sanitizer::new(input, Mode::Html, links);
     sanitizer.run();
     SanitizedDocument {
@@ -462,6 +468,12 @@ pub(crate) fn sanitize_html(input: &str, links: LinkPolicy) -> SanitizedDocument
 }
 
 pub(crate) fn to_markdown(input: &str, links: LinkPolicy) -> String {
+    commons_auy::auy_trace!(internal, "storage", "storage.digest.docs.to_markdown", {
+        to_markdown_inner(input, links)
+    })
+}
+
+fn to_markdown_inner(input: &str, links: LinkPolicy) -> String {
     let mut sanitizer = Sanitizer::new(input, Mode::Markdown, links);
     sanitizer.run();
     sanitizer.into_markdown()

@@ -14,6 +14,6 @@
 | Código (`digest-code`) | `pass` (estático escapado; navegador/AT `not_run`) | [`code.md`](code.md) |
 | Criptografia em repouso (`encrypt-at-rest`) | `pass` Memory/Disk; S3 real `not_run`; sem benchmark | [`encrypt-at-rest.md`](encrypt-at-rest.md) |
 | Exportação com senha (`digest-password-export`) | `pass` local + `7z` real; auditoria externa `not_run` | [`password-export.md`](password-export.md) |
-| Overhead/benchmarks | `not_run` (etapa 7) | — |
+| Overhead/benchmarks | `pass` (medição local; metas ligadas >3% registradas) | [`overhead.md`](overhead.md) |
 | Validador PDF/UA real, provedor IA real, revisão manual navegador/AT | `not_run` | registrado por fatia e no `verify.sh` |
 | MAIA `repo verify` | `not_run` (CLI ausente) | — |

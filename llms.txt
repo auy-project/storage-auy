@@ -4,7 +4,7 @@
 > opacas e backends injetados (memória, disco confinado, S3/RustFS opcional). Contrato:
 > [`MODULE.md`](MODULE.md); em conflito, `MODULE.md` e rustdoc vencem.
 
-Versão `0.2.0` (etapas 0–5 implementadas; digestão/at-rest/exportação atrás de features opcionais).
+Versão `0.3.0` (etapas 0–5 implementadas; digestão/at-rest/exportação atrás de features opcionais).
 Rust 1.100 (edition 2024). Features off por padrão: `memory`, `links`, `disk`, `s3`, `digest` + receitas, `encrypt-at-rest` e `digest-password-export`.
 
 - [Contexto completo para agentes](llms-full.txt)
@@ -16,6 +16,7 @@ Rust 1.100 (edition 2024). Features off por padrão: `memory`, `links`, `disk`, 
 - [Skill](SKILL.md)
 - [Runbook](docs/ops/runbook.md)
 - [Evidência S3/RustFS](docs/evidence/s3-rustfs.md)
+- [Evidência de overhead e perfil](docs/evidence/overhead.md)
 
 Nunca há `Default`/`from_env` em tipos de segurança; todo upload nasce quarentena; `promote` exige
 ETag observado; S3 v1 não promete condicional/digest forte e exige `expected_size`.

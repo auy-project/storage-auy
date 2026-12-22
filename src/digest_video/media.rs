@@ -3,12 +3,8 @@
 //! Todos os argumentos são fixos ou derivados de campos validados da receita; a entrada é
 //! sempre o nome relativo `input.bin` e as saídas usam nomes fixos internos do workspace.
 
-use sha2::{Digest, Sha256 as Sha256Hasher};
-use tokio::fs::File;
-use tokio::io::AsyncReadExt;
-
 use super::{VideoProfile, VideoRecipe};
-use crate::contract::{MediaType, Sha256};
+use crate::contract::MediaType;
 use crate::digest_error::DigestError;
 use crate::digest_presentation::{BuiltOutput, PlanVariant};
 use crate::digest_worker::DigestWorker;
@@ -81,6 +77,15 @@ pub(super) fn video_output_spec(profile: VideoProfile) -> VideoOutputSpec {
 
 /// Executa `ffprobe` no sandbox e devolve dimensões, duração e taxa de quadros.
 pub(super) async fn probe_source(
+    worker: &DigestWorker,
+    workspace: &Workspace,
+) -> Result<SourceProbe, DigestError> {
+    commons_auy::auy_trace_result!(internal, "storage", "storage.digest.video.probe", {
+        probe_source_inner(worker, workspace).await
+    })
+}
+
+async fn probe_source_inner(
     worker: &DigestWorker,
     workspace: &Workspace,
 ) -> Result<SourceProbe, DigestError> {
@@ -314,6 +319,18 @@ pub(super) async fn encode_video(
     profile: VideoProfile,
     target: (u32, u32),
 ) -> Result<(), DigestError> {
+    commons_auy::auy_trace_result!(internal, "storage", "storage.digest.video.encode", {
+        encode_video_inner(worker, recipe, workspace, profile, target).await
+    })
+}
+
+async fn encode_video_inner(
+    worker: &DigestWorker,
+    recipe: &VideoRecipe,
+    workspace: &Workspace,
+    profile: VideoProfile,
+    target: (u32, u32),
+) -> Result<(), DigestError> {
     if worker.config().tool("ffmpeg").is_none() {
         return Err(DigestError::UnsupportedInput);
     }
@@ -373,6 +390,16 @@ pub(super) async fn encode_poster(
     workspace: &Workspace,
     target: (u32, u32),
 ) -> Result<(), DigestError> {
+    commons_auy::auy_trace_result!(internal, "storage", "storage.digest.video.poster", {
+        encode_poster_inner(worker, workspace, target).await
+    })
+}
+
+async fn encode_poster_inner(
+    worker: &DigestWorker,
+    workspace: &Workspace,
+    target: (u32, u32),
+) -> Result<(), DigestError> {
     if worker.config().tool("ffmpeg").is_none() {
         return Err(DigestError::UnsupportedInput);
     }
@@ -410,31 +437,6 @@ async fn run_ffmpeg(
     let refs: Vec<&str> = args.iter().map(String::as_str).collect();
     worker.run_tool(workspace, "ffmpeg", &refs).await?;
     Ok(())
-}
-
-/// Calcula tamanho e SHA-256 do arquivo de saída sem confiar no stdout da ferramenta.
-pub(super) async fn hash_output(
-    workspace: &Workspace,
-    file_name: &str,
-) -> Result<(u64, Sha256), DigestError> {
-    let mut file = File::from_std(workspace.open_output(file_name)?);
-    let mut hasher = Sha256Hasher::new();
-    let mut buffer = vec![0_u8; 65_536];
-    let mut total = 0_u64;
-    loop {
-        let read = file.read(&mut buffer).await.map_err(DigestError::io)?;
-        if read == 0 {
-            break;
-        }
-        let Some(chunk) = buffer.get(..read) else {
-            break;
-        };
-        let len = u64::try_from(chunk.len()).map_err(|_| DigestError::LimitExceeded)?;
-        total = total.checked_add(len).ok_or(DigestError::LimitExceeded)?;
-        hasher.update(chunk);
-    }
-    let digest: [u8; 32] = hasher.finalize().into();
-    Ok((total, Sha256::from_bytes(digest)))
 }
 
 /// Monta o descritor de saída publicado pelo worker com tipo de mídia validado.

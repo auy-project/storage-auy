@@ -62,24 +62,26 @@ impl DigestLimits {
     /// Devolve [`DigestError::ConfigInvalid`] para zero, relação invertida ou teto acima do
     /// canônico.
     pub fn new(input: DigestLimitsInput) -> Result<Self, DigestError> {
-        let valid = input.max_input_bytes > 0
-            && input.max_output_bytes > 0
-            && input.max_total_output_bytes >= input.max_output_bytes
-            && input.max_outputs > 0
-            && input.max_workspace_bytes >= input.max_output_bytes
-            && (1..=MAX_DIGEST_DEPTH).contains(&input.max_depth)
-            && valid_timeout(input.max_timeout);
-        if !valid {
-            return Err(DigestError::ConfigInvalid);
-        }
-        Ok(Self {
-            max_input_bytes: input.max_input_bytes,
-            max_output_bytes: input.max_output_bytes,
-            max_total_output_bytes: input.max_total_output_bytes,
-            max_outputs: input.max_outputs,
-            max_workspace_bytes: input.max_workspace_bytes,
-            max_depth: input.max_depth,
-            max_timeout: input.max_timeout,
+        traced_sync!(public, "storage", "storage.digest.limits.new", {
+            let valid = input.max_input_bytes > 0
+                && input.max_output_bytes > 0
+                && input.max_total_output_bytes >= input.max_output_bytes
+                && input.max_outputs > 0
+                && input.max_workspace_bytes >= input.max_output_bytes
+                && (1..=MAX_DIGEST_DEPTH).contains(&input.max_depth)
+                && valid_timeout(input.max_timeout);
+            if !valid {
+                return Err(DigestError::ConfigInvalid);
+            }
+            Ok(Self {
+                max_input_bytes: input.max_input_bytes,
+                max_output_bytes: input.max_output_bytes,
+                max_total_output_bytes: input.max_total_output_bytes,
+                max_outputs: input.max_outputs,
+                max_workspace_bytes: input.max_workspace_bytes,
+                max_depth: input.max_depth,
+                max_timeout: input.max_timeout,
+            })
         })
     }
 
@@ -171,18 +173,20 @@ impl SandboxConfig {
     ///
     /// Devolve [`DigestError::ConfigInvalid`] para caminho relativo, vazio ou com controle.
     pub fn new(input: SandboxConfigInput) -> Result<Self, DigestError> {
-        if !absolute_safe(&input.wrapper)
-            || !absolute_safe(&input.workspace_root)
-            || input.extra_ro_binds.iter().any(|path| !absolute_safe(path))
-        {
-            return Err(DigestError::ConfigInvalid);
-        }
-        Ok(Self {
-            wrapper: input.wrapper,
-            wrapper_sha256: input.wrapper_sha256,
-            workspace_root: input.workspace_root,
-            network: input.network,
-            extra_ro_binds: input.extra_ro_binds,
+        traced_sync!(public, "storage", "storage.digest.sandbox.new", {
+            if !absolute_safe(&input.wrapper)
+                || !absolute_safe(&input.workspace_root)
+                || input.extra_ro_binds.iter().any(|path| !absolute_safe(path))
+            {
+                return Err(DigestError::ConfigInvalid);
+            }
+            Ok(Self {
+                wrapper: input.wrapper,
+                wrapper_sha256: input.wrapper_sha256,
+                workspace_root: input.workspace_root,
+                network: input.network,
+                extra_ro_binds: input.extra_ro_binds,
+            })
         })
     }
 
@@ -264,23 +268,25 @@ impl ToolConfig {
     ///
     /// Devolve [`DigestError::ConfigInvalid`] para campo vazio, relativo ou fora do formato.
     pub fn new(input: ToolConfigInput) -> Result<Self, DigestError> {
-        if !valid_role(&input.role)
-            || !absolute_safe(&input.program)
-            || input.version.is_empty()
-            || input.version.len() > 128
-            || input.version.chars().any(char::is_control)
-            || !valid_timeout(input.timeout)
-            || !valid_version_arg(&input.version_arg)
-        {
-            return Err(DigestError::ConfigInvalid);
-        }
-        Ok(Self {
-            role: input.role,
-            program: input.program,
-            version: input.version,
-            sha256: input.sha256,
-            timeout: input.timeout,
-            version_arg: input.version_arg,
+        traced_sync!(public, "storage", "storage.digest.tool.new", {
+            if !valid_role(&input.role)
+                || !absolute_safe(&input.program)
+                || input.version.is_empty()
+                || input.version.len() > 128
+                || input.version.chars().any(char::is_control)
+                || !valid_timeout(input.timeout)
+                || !valid_version_arg(&input.version_arg)
+            {
+                return Err(DigestError::ConfigInvalid);
+            }
+            Ok(Self {
+                role: input.role,
+                program: input.program,
+                version: input.version,
+                sha256: input.sha256,
+                timeout: input.timeout,
+                version_arg: input.version_arg,
+            })
         })
     }
 
@@ -377,21 +383,23 @@ impl DigestConfig {
         sandbox: SandboxConfig,
         tools: Vec<ToolConfig>,
     ) -> Result<Self, DigestError> {
-        let mut by_role = BTreeMap::new();
-        for tool in tools {
-            if tool.timeout > limits.max_timeout() {
-                return Err(DigestError::ConfigInvalid);
+        traced_sync!(public, "storage", "storage.digest.config.new", {
+            let mut by_role = BTreeMap::new();
+            for tool in tools {
+                if tool.timeout > limits.max_timeout() {
+                    return Err(DigestError::ConfigInvalid);
+                }
+                if by_role.contains_key(tool.role()) {
+                    return Err(DigestError::ConfigInvalid);
+                }
+                let role = tool.role().into();
+                by_role.insert(role, tool);
             }
-            if by_role.contains_key(tool.role()) {
-                return Err(DigestError::ConfigInvalid);
-            }
-            let role = tool.role().into();
-            by_role.insert(role, tool);
-        }
-        Ok(Self {
-            limits,
-            sandbox,
-            tools: by_role,
+            Ok(Self {
+                limits,
+                sandbox,
+                tools: by_role,
+            })
         })
     }
 

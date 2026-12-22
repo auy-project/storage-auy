@@ -62,6 +62,12 @@ impl ExportPassword {
     /// Devolve [`DigestError::ConfigInvalid`] para vazio e [`DigestError::LimitExceeded`] para
     /// tamanho acima do teto.
     pub fn try_new(secret: &str) -> Result<Self, DigestError> {
+        commons_auy::auy_trace_result!(public, "storage", "storage.digest.password_export.new", {
+            Self::try_new_inner(secret)
+        })
+    }
+
+    fn try_new_inner(secret: &str) -> Result<Self, DigestError> {
         if secret.is_empty() {
             return Err(DigestError::ConfigInvalid);
         }
@@ -110,9 +116,16 @@ impl PasswordExportRecipe {
         format: PasswordExportFormat,
         password: ExportPassword,
     ) -> Result<Self, DigestError> {
-        match format {
-            PasswordExportFormat::ZipAes256 => Ok(Self { format, password }),
-        }
+        commons_auy::auy_trace_result!(
+            public,
+            "storage",
+            "storage.digest.password_export.recipe",
+            {
+                match format {
+                    PasswordExportFormat::ZipAes256 => Ok(Self { format, password }),
+                }
+            }
+        )
     }
 
     /// Formato escolhido pelo chamador.
@@ -134,6 +147,15 @@ impl fmt::Debug for PasswordExportRecipe {
 
 /// Descritor determinístico da receita; a senha nunca entra na especificação nem no plano.
 pub(crate) fn descriptor(recipe: &PasswordExportRecipe) -> RecipeDescriptor {
+    commons_auy::auy_trace!(
+        internal,
+        "storage",
+        "storage.digest.password_export.descriptor",
+        { descriptor_inner(recipe) }
+    )
+}
+
+fn descriptor_inner(recipe: &PasswordExportRecipe) -> RecipeDescriptor {
     let mut spec = Fingerprint::new("storage.digest.recipe.password-export.v1");
     spec.write_str(recipe.format.as_str());
     spec.write_str("winzip-ae-2/aes-256/pbkdf2-hmac-sha1-1000");
@@ -151,6 +173,15 @@ pub(crate) fn plan_variants(
     _recipe: &PasswordExportRecipe,
     limits: &DigestLimits,
 ) -> Result<Vec<PlanVariant>, DigestError> {
+    commons_auy::auy_trace_result!(
+        internal,
+        "storage",
+        "storage.digest.password_export.plan",
+        { plan_variants_inner(limits) }
+    )
+}
+
+fn plan_variants_inner(limits: &DigestLimits) -> Result<Vec<PlanVariant>, DigestError> {
     if limits.max_outputs() < 1 || limits.max_output_bytes() == 0 {
         return Err(DigestError::LimitExceeded);
     }
@@ -162,14 +193,27 @@ pub(crate) fn plan_variants(
 }
 
 /// Executa a exportação em processo, sem ferramenta externa, e devolve o arquivo ao worker.
-#[allow(
-    clippy::unused_async,
-    reason = "contrato de adaptador exige execute async; a cifra é I/O local limitado"
-)]
 pub(crate) async fn execute(
     worker: &DigestWorker,
     recipe: &PasswordExportRecipe,
     _plan: &DigestPlan,
+    workspace: &Workspace,
+) -> Result<RecipeExecution, DigestError> {
+    commons_auy::auy_trace_result!(
+        internal,
+        "storage",
+        "storage.digest.password_export.execute",
+        { execute_inner(worker, recipe, workspace).await }
+    )
+}
+
+#[allow(
+    clippy::unused_async,
+    reason = "contrato de adaptador exige execute async; a cifra é I/O local limitado"
+)]
+async fn execute_inner(
+    worker: &DigestWorker,
+    recipe: &PasswordExportRecipe,
     workspace: &Workspace,
 ) -> Result<RecipeExecution, DigestError> {
     let limits = worker.config().limits();

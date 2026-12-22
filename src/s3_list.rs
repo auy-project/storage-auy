@@ -12,6 +12,7 @@ use aws_sdk_s3::operation::list_objects_v2::ListObjectsV2Output;
 use aws_sdk_s3::operation::list_objects_v2::builders::ListObjectsV2FluentBuilder;
 use aws_sdk_s3::primitives::DateTime;
 use aws_sdk_s3::types::Object;
+use commons_auy::auy_trace;
 use futures_core::Stream;
 
 use crate::contract::{Error, Metadata, ObjectInfo, ObjectPath, ObjectState, UnixTime};
@@ -23,14 +24,16 @@ type ListFuture = Pin<
 >;
 
 pub(crate) fn list_stream(backend: S3Backend, query: BackendList) -> ListStream<'static> {
-    Box::pin(S3ListStream {
-        inner: backend,
-        query,
-        done: false,
-        continuation: None,
-        received: Vec::new(),
-        cursor: 0,
-        pending: None,
+    auy_trace!(internal, "storage", "storage.s3.list_stream", {
+        Box::pin(S3ListStream {
+            inner: backend,
+            query,
+            done: false,
+            continuation: None,
+            received: Vec::new(),
+            cursor: 0,
+            pending: None,
+        })
     })
 }
 
@@ -107,11 +110,13 @@ async fn list_page(
     query: BackendList,
     continuation: Option<String>,
 ) -> Result<(Vec<ObjectInfo>, Option<String>), Error> {
-    let request = build_request(&backend, &query, continuation);
-    let output = request.send().await.map_err(map_sdk_error)?;
-    let items = collect_items(&backend, &query, &output);
-    let next = next_token(&output);
-    Ok((items, next))
+    traced_async!(internal, "storage", "storage.s3.list_page", {
+        let request = build_request(&backend, &query, continuation);
+        let output = request.send().await.map_err(map_sdk_error)?;
+        let items = collect_items(&backend, &query, &output);
+        let next = next_token(&output);
+        Ok((items, next))
+    })
 }
 
 fn build_request(

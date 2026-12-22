@@ -15,8 +15,8 @@ use crate::contract::{MediaType, Sha256};
 use crate::digest_config::DigestLimits;
 use crate::digest_error::DigestError;
 use crate::digest_presentation::{
-    BuiltOutput, DigestPlan, ImageFormat, ImageSet, ImageVariant, PresentationMetadata,
-    QualityMetric, QualityReport, RecipeExecution, ValidationReport,
+    BuiltOutput, DigestPlan, ImageFormat, ImageSet, ImageVariant, MetadataHandling,
+    PresentationMetadata, QualityMetric, QualityReport, RecipeExecution, ValidationReport,
 };
 use crate::digest_worker::DigestWorker;
 use crate::digest_workspace::Workspace;
@@ -79,6 +79,17 @@ pub(crate) async fn execute(
     plan: &DigestPlan,
     workspace: &Workspace,
 ) -> Result<RecipeExecution, DigestError> {
+    commons_auy::auy_trace_result!(internal, "storage", "storage.digest.image.execute", {
+        execute_inner(worker, recipe, plan, workspace).await
+    })
+}
+
+async fn execute_inner(
+    worker: &DigestWorker,
+    recipe: &ImageRecipe,
+    plan: &DigestPlan,
+    workspace: &Workspace,
+) -> Result<RecipeExecution, DigestError> {
     if plan.recipe_id() != RECIPE_ID {
         return Err(DigestError::ConfigInvalid);
     }
@@ -115,6 +126,12 @@ pub(crate) async fn execute(
         presentation: PresentationMetadata::Image(ImageSet {
             source_width: source.width,
             source_height: source.height,
+            source_format: kind.source_format(),
+            metadata_handling: if recipe.strip_metadata() {
+                MetadataHandling::Stripped
+            } else {
+                MetadataHandling::Preserved
+            },
             variants,
             quality_reports,
         }),
@@ -134,6 +151,17 @@ fn add_output_bytes(total: u64, size: u64, limits: &DigestLimits) -> Result<u64,
 }
 
 async fn run_variant(
+    worker: &DigestWorker,
+    recipe: &ImageRecipe,
+    workspace: &Workspace,
+    spec: &VariantSpec,
+) -> Result<(BuiltOutput, ImageVariant, QualityReport, u64), DigestError> {
+    commons_auy::auy_trace_result!(internal, "storage", "storage.digest.image.variant", {
+        run_variant_inner(worker, recipe, workspace, spec).await
+    })
+}
+
+async fn run_variant_inner(
     worker: &DigestWorker,
     recipe: &ImageRecipe,
     workspace: &Workspace,
@@ -181,6 +209,17 @@ async fn run_variant(
 }
 
 async fn encode_variant(
+    worker: &DigestWorker,
+    recipe: &ImageRecipe,
+    workspace: &Workspace,
+    spec: &VariantSpec,
+) -> Result<(), DigestError> {
+    commons_auy::auy_trace_result!(internal, "storage", "storage.digest.image.encode", {
+        encode_variant_inner(worker, recipe, workspace, spec).await
+    })
+}
+
+async fn encode_variant_inner(
     worker: &DigestWorker,
     recipe: &ImageRecipe,
     workspace: &Workspace,
@@ -289,6 +328,17 @@ fn mjpeg_qscale(quality: u8) -> Result<String, DigestError> {
 }
 
 async fn measure_ssim(
+    worker: &DigestWorker,
+    recipe: &ImageRecipe,
+    workspace: &Workspace,
+    spec: &VariantSpec,
+) -> Result<u32, DigestError> {
+    commons_auy::auy_trace_result!(internal, "storage", "storage.digest.image.ssim", {
+        measure_ssim_inner(worker, recipe, workspace, spec).await
+    })
+}
+
+async fn measure_ssim_inner(
     worker: &DigestWorker,
     recipe: &ImageRecipe,
     workspace: &Workspace,

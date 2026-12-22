@@ -188,6 +188,10 @@ async fn sheets_csv_per_sheet_utf8_rfc4180() {
     let (storage, result) = run(chosen, BASIC).await;
     let outcome = result.expect("execução");
     assert_eq!(outcome.outputs.len(), 3);
+    assert!(matches!(
+        &outcome.presentation,
+        PresentationMetadata::Table(set) if set.source_format == storage_auy::TableSourceFormat::Xlsx
+    ));
     let sheets = table_sheets(&outcome);
     assert_eq!(sheets.len(), 3);
     assert_eq!(sheets[0].name.as_ref(), "Dados");
@@ -321,6 +325,10 @@ async fn sheets_ods_allowlist_and_csv() {
     let chosen = with(&[TableFormat::Csv, TableFormat::Html], Some(&["Dados"]));
     let (storage, result) = run(chosen, BASIC_ODS).await;
     let outcome = result.expect("ODS simples");
+    assert!(matches!(
+        &outcome.presentation,
+        PresentationMetadata::Table(set) if set.source_format == storage_auy::TableSourceFormat::Ods
+    ));
     let csv = String::from_utf8(read_variant(&storage, &outcome, "csv-0").await).expect("utf-8");
     assert_eq!(csv, "Nome,Valor\r\nAna,42\r\nBé,ok");
     let html = String::from_utf8(read_variant(&storage, &outcome, "html-0").await).expect("utf-8");

@@ -109,8 +109,10 @@ impl ArchiveRecipe {
     /// Devolve [`DigestError::ConfigInvalid`] para limite zero, nome acima de 4096 bytes ou
     /// profundidade aninhada fora de `1..=MAX_DIGEST_DEPTH`.
     pub fn new(policy: ArchivePolicy) -> Result<Self, DigestError> {
-        validate_policy(&policy, None)?;
-        Ok(Self { policy })
+        traced_sync!(public, "storage", "storage.digest.zip.recipe", {
+            validate_policy(&policy, None)?;
+            Ok(Self { policy })
+        })
     }
 
     /// Política validada da receita.
@@ -121,6 +123,12 @@ impl ArchiveRecipe {
 }
 
 pub(crate) fn descriptor(recipe: &ArchiveRecipe) -> RecipeDescriptor {
+    commons_auy::auy_trace!(internal, "storage", "storage.digest.zip.descriptor", {
+        descriptor_inner(recipe)
+    })
+}
+
+fn descriptor_inner(recipe: &ArchiveRecipe) -> RecipeDescriptor {
     let mut fp = Fingerprint::new("storage.digest.recipe.zip.v1");
     fp.write_u32(RECIPE_VERSION);
     fp.write_u32(recipe.policy.max_entries);
@@ -151,6 +159,15 @@ pub(crate) fn plan_variants(
     recipe: &ArchiveRecipe,
     limits: &DigestLimits,
 ) -> Result<Vec<PlanVariant>, DigestError> {
+    commons_auy::auy_trace_result!(internal, "storage", "storage.digest.zip.plan", {
+        plan_variants_inner(recipe, limits)
+    })
+}
+
+fn plan_variants_inner(
+    recipe: &ArchiveRecipe,
+    limits: &DigestLimits,
+) -> Result<Vec<PlanVariant>, DigestError> {
     validate_policy(&recipe.policy, Some(limits))?;
     if limits.max_outputs() == 0 || limits.max_output_bytes() == 0 {
         return Err(DigestError::LimitExceeded);
@@ -163,14 +180,24 @@ pub(crate) fn plan_variants(
 }
 
 /// Extrai as entradas de `input.bin` para arquivos fixos no workspace e devolve metadados puros.
-#[allow(
-    clippy::unused_async,
-    reason = "contrato de adaptador exige execute async; o parser em processo faz I/O local limitado"
-)]
 pub(crate) async fn execute(
     worker: &DigestWorker,
     recipe: &ArchiveRecipe,
     _plan: &DigestPlan,
+    workspace: &Workspace,
+) -> Result<RecipeExecution, DigestError> {
+    commons_auy::auy_trace_result!(internal, "storage", "storage.digest.zip.execute", {
+        execute_inner(worker, recipe, workspace).await
+    })
+}
+
+#[allow(
+    clippy::unused_async,
+    reason = "contrato de adaptador exige execute async; o parser em processo faz I/O local limitado"
+)]
+async fn execute_inner(
+    worker: &DigestWorker,
+    recipe: &ArchiveRecipe,
     workspace: &Workspace,
 ) -> Result<RecipeExecution, DigestError> {
     let limits = worker.config().limits();

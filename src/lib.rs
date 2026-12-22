@@ -6,10 +6,13 @@
 
 #![forbid(unsafe_code)]
 #![deny(missing_docs, unreachable_pub)]
-#![doc(html_root_url = "https://docs.rs/storage-auy/0.2.0")]
+#![doc(html_root_url = "https://docs.rs/storage-auy/0.3.0")]
 
 pub mod contract;
 pub mod port;
+
+#[macro_use]
+mod trace_macros;
 
 mod delete;
 #[cfg(feature = "disk")]
@@ -66,6 +69,8 @@ mod digest_docs;
 mod digest_export;
 #[cfg(feature = "digest-image")]
 mod digest_image;
+#[cfg(any(feature = "digest-audio", feature = "digest-video"))]
+mod digest_media;
 #[cfg(feature = "digest-pdf")]
 mod digest_pdf;
 #[cfg(any(feature = "digest-pdf", feature = "digest-docs"))]
@@ -81,6 +86,8 @@ mod encrypt_at_rest;
 
 #[cfg(feature = "s3")]
 pub(crate) mod s3;
+#[cfg(feature = "s3")]
+mod s3_credentials;
 #[cfg(feature = "s3")]
 pub(crate) mod s3_list;
 #[cfg(feature = "s3")]
@@ -115,7 +122,9 @@ pub use disk::{DiskBackend, DiskConfig};
 pub use links::{AeadTokenCodec, Keyring, SigningKey};
 
 #[cfg(feature = "s3")]
-pub use s3::{S3Backend, S3Config, S3Credentials, S3TlsMode};
+pub use s3::{S3Backend, S3Config, S3TlsMode};
+#[cfg(feature = "s3")]
+pub use s3_credentials::S3Credentials;
 
 #[cfg(all(test, feature = "memory"))]
 #[path = "memory.test.rs"]

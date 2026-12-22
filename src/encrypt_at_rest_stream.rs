@@ -252,6 +252,19 @@ pub(super) async fn decrypt_all_from_reader(
     opened: &Opened,
     config: &EncryptedConfig,
 ) -> Result<Vec<u8>, Error> {
+    commons_auy::auy_trace_result!(
+        internal,
+        "storage",
+        "storage.encrypt_at_rest.stream_decrypt_all",
+        { decrypt_all_from_reader_inner(reader, opened, config).await }
+    )
+}
+
+async fn decrypt_all_from_reader_inner(
+    reader: &mut StreamReader<'_>,
+    opened: &Opened,
+    config: &EncryptedConfig,
+) -> Result<Vec<u8>, Error> {
     let header = &opened.header;
     if header.size > config.max_object_size {
         return Err(Error::TooLarge);
@@ -276,6 +289,20 @@ pub(super) async fn decrypt_all_from_reader(
 
 /// Decifra os chunks `[first, last]` do stream já posicionado no primeiro chunk.
 pub(super) async fn decrypt_span_from_reader(
+    reader: &mut StreamReader<'_>,
+    opened: &Opened,
+    first: u64,
+    last: u64,
+) -> Result<Vec<u8>, Error> {
+    commons_auy::auy_trace_result!(
+        internal,
+        "storage",
+        "storage.encrypt_at_rest.stream_decrypt_span",
+        { decrypt_span_from_reader_inner(reader, opened, first, last).await }
+    )
+}
+
+async fn decrypt_span_from_reader_inner(
     reader: &mut StreamReader<'_>,
     opened: &Opened,
     first: u64,

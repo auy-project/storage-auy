@@ -118,6 +118,11 @@ Regras:
 - `auy_trace_result!` para `Result`; `auy_trace!` para retorno direto. Em `Result`, a macro
   registra `outcome=ok|err` e o campo de erro definido pelo `commons-auy`; o nome do erro de
   domínio não vai para o span.
+- Corpos com `?` ou `return` antecipado usam `traced_sync!`/`traced_async!` (ou
+  `traced_value_sync!` para retorno direto): o macro do commons expande o corpo diretamente e
+  uma saída antecipada pularia o evento `exit`; a variante interna isola o corpo em closure ou
+  bloco assíncrono para preservar `enter`/`exit` com `outcome=err` (ADR 0020). Os macros do
+  commons continuam a forma preferida em corpos lineares.
 - O span cobre a função que **possui** a operação/regra, não o laço de chunks, o parser de um
   linha ou um helper sem decisão. Em operação de stream, o span cobre a admissão/operação, não
   cada frame lido.
